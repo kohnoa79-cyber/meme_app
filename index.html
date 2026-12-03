@@ -229,8 +229,9 @@
     let currentStream = null;
     let facingMode = 'user';
     let rawFrameImage = null;
+    let currentFaceCanvas = null;
     let currentTemplateImg = null;
-    let currentFaceSpec = { x: 256, y: 290, w: 140, h: 165 };
+    let currentFaceSpec = { x: 256, y: 290, w: 148, h: 174 };
     let currentTopText = '';
     let currentBottomText = '';
     let isGenerating = false;
@@ -279,18 +280,18 @@
     async function extractFaceCanvas(frameCanvas) {
       const fw = frameCanvas.width;
       const fh = frameCanvas.height;
-      let sx = fw * 0.28;
-      let sy = fh * 0.18;
-      let sw = fw * 0.44;
-      let sh = fh * 0.52;
+      let sx = fw * 0.27;
+      let sy = fh * 0.16;
+      let sw = fw * 0.46;
+      let sh = fh * 0.54;
 
       if (faceDetector) {
         try {
           const faces = await faceDetector.detect(frameCanvas);
           if (faces && faces.length > 0) {
             const box = faces[0].boundingBox;
-            const padW = box.width * 0.25;
-            const padH = box.height * 0.3;
+            const padW = box.width * 0.18;
+            const padH = box.height * 0.24;
             sx = Math.max(0, box.x - padW);
             sy = Math.max(0, box.y - padH);
             sw = Math.min(fw - sx, box.width + padW * 2);
@@ -300,19 +301,19 @@
       }
 
       const out = document.createElement('canvas');
-      out.width = 240;
-      out.height = 280;
+      out.width = 256;
+      out.height = 300;
       const octx = out.getContext('2d');
       octx.drawImage(frameCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
 
-      // М'яка овальна маска для плавного вшивання в мем
+      // Щільніша маска під обличчя персонажа в шаблоні
       octx.globalCompositeOperation = 'destination-in';
       const grad = octx.createRadialGradient(
-        out.width * 0.5, out.height * 0.5, out.width * 0.18,
+        out.width * 0.5, out.height * 0.48, out.width * 0.24,
         out.width * 0.5, out.height * 0.5, out.width * 0.52
       );
       grad.addColorStop(0, 'rgba(0,0,0,1)');
-      grad.addColorStop(0.75, 'rgba(0,0,0,0.92)');
+      grad.addColorStop(0.84, 'rgba(0,0,0,0.98)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       octx.fillStyle = grad;
       octx.fillRect(0, 0, out.width, out.height);
@@ -428,18 +429,22 @@
       if (faceCanvas && templateImg) {
         const scaleX = w / 512;
         const scaleY = h / 512;
-        const targetW = (faceSpec.w || 140) * scaleX;
-        const targetH = (faceSpec.h || 165) * scaleY;
+        const targetW = (faceSpec.w || 148) * scaleX;
+        const targetH = (faceSpec.h || 174) * scaleY;
         const targetX = (faceSpec.x || 256) * scaleX - targetW / 2;
         const targetY = (faceSpec.y || 290) * scaleY - targetH / 2;
+
+        ctx.save();
+        ctx.filter = 'contrast(1.06) saturate(1.08)';
         ctx.drawImage(faceCanvas, targetX, targetY, targetW, targetH);
+        ctx.restore();
       }
 
       const padX = Math.max(20, Math.round(w * 0.08));
       const maxWidth = Math.max(80, w - padX * 2);
       const edgeMargin = Math.max(16, Math.round(h * 0.035));
       const maxBlockHeight = Math.max(40, Math.round(h * 0.24));
-      const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.05));
+      const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.052));
 
       if (topText) {
         const topFit = fitMemeLines(ctx, topText, maxWidth, maxBlockHeight, startFontSize);
@@ -453,13 +458,11 @@
       ctx.restore();
     }
 
-    let currentFaceCanvas = null;
-
     async function generateFaceMeme() {
       if (!rawFrameImage || isGenerating) return;
       isGenerating = true;
 
-      statusEl.textContent = '😏 Вшиваю пику в мем і підбираю підйоб...';
+      statusEl.textContent = '🔥 Вшиваю пику і розйобу підпис...';
       captureBtn.disabled = true;
       rerollBtn.disabled = true;
       retakeBtn.disabled = true;
@@ -479,7 +482,7 @@
 
         currentTopText = data.top || '';
         currentBottomText = data.bottom || '';
-        currentFaceSpec = data.face || { x: 256, y: 290, w: 140, h: 165 };
+        currentFaceSpec = data.face || { x: 256, y: 290, w: 148, h: 174 };
         currentTemplateImg = data.template_url ? await loadImage(data.template_url) : null;
 
         await renderMemeComposite(
