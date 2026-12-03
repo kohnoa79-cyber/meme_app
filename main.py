@@ -204,6 +204,10 @@ def index():
 def manifest():
     return FileResponse("manifest.json", media_type="application/manifest+json")
 
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse("sw.js", media_type="application/javascript")
+
 @app.get("/icon.png")
 def icon():
     return FileResponse("icon.png", media_type="image/png")

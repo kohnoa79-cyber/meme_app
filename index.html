@@ -3,16 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Генератор Мемів</title>
+  <title>Мемогенератор</title>
 
-  <!-- Іконка та налаштування встановлення на Android і iOS -->
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" href="/icon.png" />
   <link rel="apple-touch-icon" href="/icon.png" />
   <meta name="theme-color" content="#121212" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="МемоГенератор" />
+  <meta name="apple-mobile-web-app-title" content="Мемогенератор" />
 
   <style>
     * { box-sizing: border-box; }
@@ -31,7 +30,7 @@
       max-width: 520px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 10px;
       margin: 4px 0 14px;
     }
@@ -47,31 +46,7 @@
     }
     h1 {
       margin: 0;
-      font-size: 1.35rem;
-    }
-    .install-btn {
-      background: #2f3542;
-      color: #ffa502;
-      border: 1px solid #ffa502;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      flex: 0 0 auto;
-      min-width: auto;
-    }
-    .install-hint {
-      width: 100%;
-      max-width: 520px;
-      background: #23272f;
-      border-left: 4px solid #ffa502;
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
-      font-size: 0.88rem;
-      line-height: 1.4;
-      color: #e0e0e0;
+      font-size: 1.45rem;
     }
     .card {
       width: 100%;
@@ -197,13 +172,10 @@
 <body>
   <div class="header-bar">
     <div class="brand">
-      <img src="/icon.png" alt="Лого" />
-      <h1>Генератор Мемів</h1>
+      <img src="/icon.png" alt="Мемогенератор" />
+      <h1>Мемогенератор</h1>
     </div>
-    <button id="installAppBtn" class="install-btn" type="button">📲 На телефон</button>
   </div>
-
-  <div id="installHint" class="install-hint hidden"></div>
 
   <div class="card">
     <div class="stage">
@@ -232,13 +204,16 @@
   </div>
 
   <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch((err) => console.error(err));
+      });
+    }
+
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
     const statusEl = document.getElementById('status');
-
-    const installAppBtn = document.getElementById('installAppBtn');
-    const installHint = document.getElementById('installHint');
 
     const cameraControls = document.getElementById('cameraControls');
     const resultControls = document.getElementById('resultControls');
@@ -250,31 +225,6 @@
     const saveBtn = document.getElementById('saveBtn');
     const downloadBtn = document.getElementById('downloadBtn');
     const galleryEl = document.getElementById('gallery');
-
-    // Логіка встановлення на Android (Chrome prompt) та iOS (Safari підказка)
-    let deferredInstallPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-    });
-
-    installAppBtn.addEventListener('click', async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        installHint.classList.add('hidden');
-        return;
-      }
-
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-      installHint.classList.toggle('hidden');
-      if (isIOS) {
-        installHint.innerHTML = '🍏 <b>Для iPhone / iPad (Safari):</b> натисни кнопку <b>«Поділитися» (квадрат зі стрілкою вгору)</b> внизу екрана → вибери <b>«На початковий екран» (Add to Home Screen)</b>.';
-      } else {
-        installHint.innerHTML = '🤖 <b>Для Android (Chrome / Samsung Internet):</b> натисни <b>три крапки (⋮)</b> у кутку браузера → вибери <b>«Додати на головний екран»</b> або <b>«Встановити додаток»</b>.';
-      }
-    });
 
     const BACKGROUNDS = [
       {
