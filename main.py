@@ -1,4 +1,4 @@
-﻿import base64
+import base64
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from io import BytesIO
 import json
