@@ -33,7 +33,6 @@ def init_db():
 
 init_db()
 
-# Розширений банк мемів: класика, персонажі, життєва жесть, нецензура та 18+
 MEME_BANK = {
     "happy": [
         ("А СЬОГОДНІ В ЗАВТРАШНІЙ ДЕНЬ", "НЕ ВСІ ЗМОЖУТЬ ВЕРНУТИСЬ, АЛЕ ВАЙБ ТОП"),
@@ -200,6 +199,14 @@ def match_meme_from_bank(image_base64: str) -> tuple[str, str]:
 @app.get("/")
 def index():
     return FileResponse("index.html")
+
+@app.get("/manifest.json")
+def manifest():
+    return FileResponse("manifest.json", media_type="application/manifest+json")
+
+@app.get("/icon.png")
+def icon():
+    return FileResponse("icon.png", media_type="image/png")
 
 @app.post("/api/suggest-text")
 def suggest_text(payload: ImagePayload):
