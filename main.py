@@ -15,9 +15,7 @@ from pydantic import BaseModel
 
 app = FastAPI()
 os.makedirs("uploads", exist_ok=True)
-os.makedirs("templates", exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
-app.mount("/templates", StaticFiles(directory="templates"), name="templates")
 
 DB_NAME = "memes.db"
 
@@ -54,6 +52,10 @@ ROAST_CAPTIONS = [
     ("ОБЛИЧЧЯ «ХТО ЦЕ ЗРОБИВ?»", "ХОЧА ВІДБИТКИ ПАЛЬЦІВ НА МІСЦІ ЗЛОЧИНУ"),
     ("КОЛИ В ГОЛОВІ КРУТИТЬСЯ ОДНА ДУМКА:", "«БЛЯ, А ШО Я ВЗАГАЛІ ТУТ ЗАБУВ?»"),
     ("ЖОРСТКИЙ ВАЙБ «МЕНЕ НЕ ЗЛАМАТИ»", "БО ЛАМАТИ ТАМ НІЧОГО ВЖЕ ДАВНО"),
+    ("УСМІХАЄШСЯ, НІБИ ЩОСЬ ВМІЄШ", "А ПО ФАКТУ ЗНОВУ ПРОЇБАВСЯ"),
+    ("ЗАЙОБАНЕ ЇБАЛО ЕКСПЕРТА", "З УСІХ ПИТАНЬ НІ ПРО ЩО"),
+    ("ШЕДЕВР У СТИЛІ «НУ Й ХУЙНЯ ВИЙШЛА»", "АЛЕ З ПЕЧАТКОЮ ЯКОСТІ"),
+    ("РОБИТЬ ЛИЦЕ «Я В ДОМІКУ»", "КОЛИ ПРИХОДИТЬ ЧАС ВІДПОВІДАТИ"),
 ]
 
 recent_captions = []
@@ -63,47 +65,9 @@ def pick_roast() -> tuple[str, str]:
     fresh = [c for c in ROAST_CAPTIONS if c not in recent_captions]
     chosen = random.choice(fresh if fresh else ROAST_CAPTIONS)
     recent_captions.append(chosen)
-    if len(recent_captions) > 10:
+    if len(recent_captions) > 12:
         recent_captions.pop(0)
     return chosen
-
-def load_templates() -> list[dict]:
-    valid = []
-    if os.path.exists("templates.json"):
-        try:
-            with open("templates.json", "r", encoding="utf-8") as f:
-                data = json.load(f)
-            for item in data:
-                fname = item.get("file", "")
-                if fname and os.path.exists(os.path.join("templates", fname)):
-                    face = item.get("face") or {}
-                    valid.append({
-                        "url": f"/templates/{fname}",
-                        "top": item.get("top", ""),
-                        "bottom": item.get("bottom", ""),
-                        "face": {
-                            "x": int(face.get("x", 256)),
-                            "y": int(face.get("y", 290)),
-                            "w": int(face.get("w", 148)),
-                            "h": int(face.get("h", 174)),
-                        },
-                    })
-        except Exception as e:
-            print("Помилка читання templates.json:", repr(e))
-
-    known_urls = {t["url"] for t in valid}
-    for fname in sorted(os.listdir("templates")):
-        if fname.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-            url = f"/templates/{fname}"
-            if url not in known_urls:
-                top, bot = pick_roast()
-                valid.append({
-                    "url": url,
-                    "top": top,
-                    "bottom": bot,
-                    "face": {"x": 256, "y": 290, "w": 148, "h": 174},
-                })
-    return valid
 
 class ImagePayload(BaseModel):
     image_base64: str
@@ -113,13 +77,7 @@ class MemeSavePayload(BaseModel):
     top_text: str = ""
     bottom_text: str = ""
 
-def pick_template_and_roast(image_base64: str) -> dict:
-    templates = load_templates()
-    if not templates:
-        top, bot = pick_roast()
-        return {"template_url": "", "top": top, "bottom": bot, "face": {"x": 256, "y": 290, "w": 148, "h": 174}}
-
-    chosen = random.choice(templates)
+def generate_roast_caption(image_base64: str) -> tuple[str, str]:
     top, bot = pick_roast()
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -148,16 +106,11 @@ def pick_template_and_roast(image_base64: str) -> dict:
             ai_top = str(parsed.get("top", "")).strip()
             ai_bot = str(parsed.get("bottom", "")).strip()
             if ai_top or ai_bot:
-                top, bot = ai_top, ai_bot
+                return ai_top, ai_bot
         except Exception as e:
             print("Gemini не відповів, беремо жорсткий варіант з банку:", repr(e))
 
-    return {
-        "template_url": chosen["url"],
-        "top": top,
-        "bottom": bot,
-        "face": chosen["face"],
-    }
+    return top, bot
 
 @app.get("/")
 def index():
@@ -177,7 +130,8 @@ def icon():
 
 @app.post("/api/suggest-text")
 def suggest_text(payload: ImagePayload):
-    return pick_template_and_roast(payload.image_base64)
+    top, bottom = generate_roast_caption(payload.image_base64)
+    return {"top": top, "bottom": bottom}
 
 @app.post("/api/memes")
 def save_meme(data: MemeSavePayload):
