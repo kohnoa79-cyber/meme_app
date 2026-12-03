@@ -36,7 +36,8 @@
     .stage {
       position: relative;
       width: 100%;
-      aspect-ratio: 3 / 4;
+      min-height: 320px;
+      max-height: 72vh;
       background: #000;
       border-radius: 12px;
       overflow: hidden;
@@ -46,8 +47,9 @@
     }
     video, canvas {
       width: 100%;
-      height: 100%;
-      object-fit: cover;
+      height: auto;
+      max-height: 72vh;
+      object-fit: contain;
       display: block;
     }
     video.mirror {
@@ -128,8 +130,7 @@
     }
     .meme-item img {
       width: 100%;
-      aspect-ratio: 3 / 4;
-      object-fit: cover;
+      height: auto;
       display: block;
     }
     .meme-actions {
@@ -155,13 +156,11 @@
 
     <div id="status" class="status"></div>
 
-    <!-- Кнопки в режимі камери -->
     <div id="cameraControls" class="controls">
       <button id="switchCamBtn" class="btn-secondary" type="button">🔄 Змінити камеру</button>
       <button id="captureBtn" class="btn-primary" type="button">📸 Зробити мем</button>
     </div>
 
-    <!-- Кнопки після створення кадру -->
     <div id="resultControls" class="controls hidden">
       <button id="rerollBtn" class="btn-accent" type="button">🎲 Інший підпис</button>
       <button id="retakeBtn" class="btn-secondary" type="button">↩️ Перезняти</button>
@@ -192,7 +191,6 @@
     const downloadBtn = document.getElementById('downloadBtn');
     const galleryEl = document.getElementById('gallery');
 
-    // Різні фонові стилі, які перемикаються під час генерації та прив'язуються до кадру
     const BACKGROUNDS = [
       {
         name: 'neon_cyber',
@@ -210,7 +208,7 @@
             10,
             w * 0.5,
             h * 0.5,
-            w * 0.85
+            Math.max(w, h) * 0.8
           );
           orb.addColorStop(0, 'rgba(0, 255, 224, 0.35)');
           orb.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -234,7 +232,7 @@
             15,
             w * 0.6,
             h * 0.4,
-            w * 0.9
+            Math.max(w, h) * 0.85
           );
           glow.addColorStop(0, 'rgba(255, 230, 120, 0.38)');
           glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -258,7 +256,7 @@
             20,
             w * 0.5,
             h * 0.5,
-            w * 0.8
+            Math.max(w, h) * 0.75
           );
           pulse.addColorStop(0, 'rgba(120, 224, 143, 0.28)');
           pulse.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -282,7 +280,7 @@
             10,
             w * 0.5,
             h * 0.35,
-            w * 0.85
+            Math.max(w, h) * 0.8
           );
           spot.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
           spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -306,7 +304,7 @@
             15,
             w * 0.4,
             h * 0.6,
-            w * 0.85
+            Math.max(w, h) * 0.8
           );
           flare.addColorStop(0, 'rgba(255, 242, 0, 0.28)');
           flare.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -332,7 +330,7 @@
       statusEl.textContent = '';
       try {
         currentStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode }, width: { ideal: 720 }, height: { ideal: 960 } },
+          video: { facingMode: { ideal: facingMode } },
           audio: false
         });
         video.srcObject = currentStream;
@@ -353,14 +351,13 @@
     });
 
     function wrapText(context, text, maxWidth) {
-      const words = text.split(' ');
+      const words = text.trim().split(/\s+/).filter(Boolean);
       const lines = [];
       let line = '';
 
       for (let i = 0; i < words.length; i++) {
         const testLine = line ? line + ' ' + words[i] : words[i];
-        const width = context.measureText(testLine).width;
-        if (width > maxWidth && line) {
+        if (context.measureText(testLine).width > maxWidth && line) {
           lines.push(line);
           line = words[i];
         } else {
@@ -371,6 +368,50 @@
       return lines;
     }
 
+    function fitMemeLines(context, text, maxWidth, maxBlockHeight, baseFontSize) {
+      if (!text) return { fontSize: baseFontSize, lines: [] };
+      let fontSize = baseFontSize;
+      const minFontSize = Math.max(16, Math.round(baseFontSize * 0.52));
+
+      while (fontSize >= minFontSize) {
+        context.font = `900 ${fontSize}px Impact, "Arial Black", "Segoe UI", sans-serif`;
+        const lines = wrapText(context, text.toUpperCase(), maxWidth);
+        const lineHeight = Math.round(fontSize * 1.15);
+        const totalHeight = lines.length * lineHeight;
+        const widestLine = lines.reduce((m, l) => Math.max(m, context.measureText(l).width), 0);
+
+        if (totalHeight <= maxBlockHeight && widestLine <= maxWidth) {
+          return { fontSize, lines, lineHeight };
+        }
+        fontSize -= 2;
+      }
+
+      context.font = `900 ${minFontSize}px Impact, "Arial Black", "Segoe UI", sans-serif`;
+      const lines = wrapText(context, text.toUpperCase(), maxWidth);
+      return { fontSize: minFontSize, lines, lineHeight: Math.round(minFontSize * 1.15) };
+    }
+
+    function drawTextBlock(lines, fontSize, lineHeight, startY, fromBottom = false, w = 800, h = 600) {
+      if (!lines.length) return;
+      ctx.font = `900 ${fontSize}px Impact, "Arial Black", "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.14));
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+
+      const blockHeight = lines.length * lineHeight;
+      const topEdge = fromBottom ? (h - startY - blockHeight) : startY;
+
+      lines.forEach((line, idx) => {
+        const y = topEdge + idx * lineHeight;
+        ctx.strokeText(line, w / 2, y);
+        ctx.fillText(line, w / 2, y);
+      });
+    }
+
     function renderFrameWithBackground(bgIndex, topText, bottomText, animating = false, phase = 0) {
       if (!rawFrameImage) return;
       const w = canvas.width;
@@ -379,83 +420,61 @@
 
       ctx.clearRect(0, 0, w, h);
 
-      // 1. Малюємо змінний фон
+      // 1. Змінний фон
       bg.draw(ctx, w, h, phase);
 
-      // 2. Накладаємо кадр із легким фільтром та віньєткою для глибини і кращого вигляду
+      // 2. Повний кадр без обрізання країв
       ctx.save();
-      if (animating) {
-        ctx.filter = 'contrast(1.12) saturate(1.25)';
-      } else {
-        ctx.filter = 'contrast(1.06) saturate(1.12)';
-      }
-      ctx.globalAlpha = animating ? 0.78 : 0.88;
+      ctx.filter = animating ? 'contrast(1.1) saturate(1.2)' : 'contrast(1.05) saturate(1.1)';
+      ctx.globalAlpha = animating ? 0.82 : 0.9;
       ctx.drawImage(rawFrameImage, 0, 0, w, h);
       ctx.restore();
 
-      // Темна віньєтка по краях, щоб фон і білий текст читалися чітко
-      const vignette = ctx.createRadialGradient(
-        w * 0.5,
-        h * 0.48,
-        Math.min(w, h) * 0.25,
-        w * 0.5,
-        h * 0.5,
-        Math.max(w, h) * 0.75
-      );
-      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vignette.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, w, h);
+      // Легке затемнення зверху і знизу для читабельності тексту
+      const topGrad = ctx.createLinearGradient(0, 0, 0, h * 0.28);
+      topGrad.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+      topGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, w, h * 0.28);
 
-      // Під час генерації додаємо рухливу лінію сканування/переходу фону
+      const botGrad = ctx.createLinearGradient(0, h * 0.72, 0, h);
+      botGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      botGrad.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
       if (animating) {
         const scanY = ((Math.sin(phase) + 1) / 2) * h;
-        const scanGrad = ctx.createLinearGradient(0, scanY - 30, 0, scanY + 30);
+        const scanGrad = ctx.createLinearGradient(0, scanY - 24, 0, scanY + 24);
         scanGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        scanGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.28)');
+        scanGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.24)');
         scanGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.fillStyle = scanGrad;
-        ctx.fillRect(0, scanY - 30, w, 60);
+        ctx.fillRect(0, scanY - 24, w, 48);
       }
 
-      // 3. Малюємо мемний текст
-      if (topText || bottomText) {
-        const fontSize = Math.max(24, Math.round(w * 0.068));
-        const lineHeight = Math.round(fontSize * 1.18);
-        const maxWidth = w * 0.9;
+      // 3. Мемний текст з автопідбором під рамки
+      const padX = Math.round(w * 0.06);
+      const maxWidth = w - padX * 2;
+      const maxBlockHeight = Math.round(h * 0.24);
+      const baseFontSize = Math.max(20, Math.round(Math.min(w, h) * 0.062));
+      const marginY = Math.max(14, Math.round(h * 0.03));
 
-        ctx.font = `900 ${fontSize}px Impact, "Arial Black", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.16));
-        ctx.lineJoin = 'round';
+      if (topText) {
+        const topFit = fitMemeLines(ctx, topText, maxWidth, maxBlockHeight, baseFontSize);
+        drawTextBlock(topFit.lines, topFit.fontSize, topFit.lineHeight, marginY, false, w, h);
+      }
 
-        if (topText) {
-          const topLines = wrapText(ctx, topText.toUpperCase(), maxWidth);
-          topLines.forEach((line, idx) => {
-            const y = lineHeight * (idx + 1) + 8;
-            ctx.strokeText(line, w / 2, y);
-            ctx.fillText(line, w / 2, y);
-          });
-        }
-
-        if (bottomText) {
-          const bottomLines = wrapText(ctx, bottomText.toUpperCase(), maxWidth);
-          bottomLines.forEach((line, idx) => {
-            const y = h - 18 - (bottomLines.length - 1 - idx) * lineHeight;
-            ctx.strokeText(line, w / 2, y);
-            ctx.fillText(line, w / 2, y);
-          });
-        }
+      if (bottomText) {
+        const botFit = fitMemeLines(ctx, bottomText, maxWidth, maxBlockHeight, baseFontSize);
+        drawTextBlock(botFit.lines, botFit.fontSize, botFit.lineHeight, marginY, true, w, h);
       }
     }
 
     function startBackgroundAnimation() {
       stopBackgroundAnimation();
       let step = 0;
-      const startIndex = (currentBgIndex + 1) % BACKGROUNDS.length;
-      currentBgIndex = startIndex;
+      currentBgIndex = (currentBgIndex + 1) % BACKGROUNDS.length;
 
       bgCycleTimer = setInterval(() => {
         step += 1;
