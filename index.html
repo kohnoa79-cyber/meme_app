@@ -294,6 +294,44 @@
       }
     }
 
+    async function applyDefaultZoom(stream) {
+      const [track] = stream.getVideoTracks();
+      if (!track || typeof track.getCapabilities !== 'function' || typeof track.applyConstraints !== 'function') {
+        return;
+      }
+      try {
+        const caps = track.getCapabilities();
+        if (caps && typeof caps.zoom === 'object' && caps.zoom.min != null && caps.zoom.max != null) {
+          const targetZoom = Math.min(Math.max(1, caps.zoom.min), caps.zoom.max);
+          await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+        }
+      } catch (err) {
+        console.warn('Zoom constraint skipped:', err);
+      }
+    }
+
+    async function pickBackCameraDeviceId() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+        return null;
+      }
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoInputs = devices.filter(d => d.kind === 'videoinput');
+        if (!videoInputs.length) return null;
+
+        const isUltraWide = (label) => /ultra|0\.5|0\.6|wide angle|ширококут/i.test(label);
+        const isFront = (label) => /front|user|передня|фронт/i.test(label);
+        const isMainBack = (label) => /back|rear|main|основн|задня|1x/i.test(label) || (!isFront(label) && !isUltraWide(label));
+
+        const backNonUltra = videoInputs.filter(d => !isFront(d.label) && !isUltraWide(d.label));
+        const preferred = backNonUltra.find(d => isMainBack(d.label)) || backNonUltra[0];
+        return preferred ? preferred.deviceId : null;
+      } catch (err) {
+        console.warn('enumerateDevices failed:', err);
+        return null;
+      }
+    }
+
     async function startCamera() {
       stopStream();
       statusEl.textContent = '';
@@ -303,10 +341,24 @@
         return;
       }
 
-      const constraintsList = [
+      const backDeviceId = facingMode === 'environment' ? await pickBackCameraDeviceId() : null;
+
+      const constraintsList = [];
+      if (facingMode === 'environment' && backDeviceId) {
+        constraintsList.push({
+          video: {
+            deviceId: { exact: backDeviceId },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+      }
+
+      constraintsList.push(
         {
           video: {
-            facingMode: { ideal: facingMode },
+            facingMode: facingMode === 'environment' ? { ideal: 'environment' } : { ideal: 'user' },
             width: { ideal: 1280 },
             height: { ideal: 720 }
           },
@@ -320,11 +372,12 @@
           video: true,
           audio: false
         }
-      ];
+      );
 
       for (const constraints of constraintsList) {
         try {
           currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+          await applyDefaultZoom(currentStream);
           video.srcObject = currentStream;
           await video.play().catch(() => {});
           if (facingMode === 'user') {
@@ -649,3 +702,4 @@
   </script>
 </body>
 </html>
+
