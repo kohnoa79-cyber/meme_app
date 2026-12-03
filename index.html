@@ -36,11 +36,8 @@
     .stage {
       position: relative;
       width: 100%;
-      min-height: 320px;
-      max-height: 72vh;
       background: #000;
       border-radius: 12px;
-      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -48,8 +45,8 @@
     video, canvas {
       width: 100%;
       height: auto;
-      max-height: 72vh;
       object-fit: contain;
+      border-radius: 12px;
       display: block;
     }
     video.mirror {
@@ -330,7 +327,7 @@
       statusEl.textContent = '';
       try {
         currentStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode } },
+          video: { facingMode: facingMode },
           audio: false
         });
         video.srcObject = currentStream;
@@ -350,8 +347,30 @@
       startCamera();
     });
 
+    function breakLongWord(context, word, maxWidth) {
+      if (context.measureText(word).width <= maxWidth) return [word];
+      const parts = [];
+      let chunk = '';
+      for (const ch of word) {
+        const next = chunk + ch;
+        if (context.measureText(next).width > maxWidth && chunk) {
+          parts.push(chunk);
+          chunk = ch;
+        } else {
+          chunk = next;
+        }
+      }
+      if (chunk) parts.push(chunk);
+      return parts;
+    }
+
     function wrapText(context, text, maxWidth) {
-      const words = text.trim().split(/\s+/).filter(Boolean);
+      const rawWords = text.trim().split(/\s+/).filter(Boolean);
+      const words = [];
+      for (const rw of rawWords) {
+        words.push(...breakLongWord(context, rw, maxWidth));
+      }
+
       const lines = [];
       let line = '';
 
@@ -368,13 +387,13 @@
       return lines;
     }
 
-    function fitMemeLines(context, text, maxWidth, maxBlockHeight, baseFontSize) {
-      if (!text) return { fontSize: baseFontSize, lines: [] };
-      let fontSize = baseFontSize;
-      const minFontSize = Math.max(16, Math.round(baseFontSize * 0.52));
+    function fitMemeLines(context, text, maxWidth, maxBlockHeight, startFontSize) {
+      if (!text) return { fontSize: startFontSize, lines: [], lineHeight: Math.round(startFontSize * 1.15) };
+      let fontSize = startFontSize;
+      const minFontSize = 12;
 
       while (fontSize >= minFontSize) {
-        context.font = `900 ${fontSize}px Impact, "Arial Black", "Segoe UI", sans-serif`;
+        context.font = `700 ${fontSize}px "Arial Black", Impact, "Segoe UI", sans-serif`;
         const lines = wrapText(context, text.toUpperCase(), maxWidth);
         const lineHeight = Math.round(fontSize * 1.15);
         const totalHeight = lines.length * lineHeight;
@@ -386,30 +405,36 @@
         fontSize -= 2;
       }
 
-      context.font = `900 ${minFontSize}px Impact, "Arial Black", "Segoe UI", sans-serif`;
+      context.font = `700 ${minFontSize}px "Arial Black", Impact, "Segoe UI", sans-serif`;
       const lines = wrapText(context, text.toUpperCase(), maxWidth);
       return { fontSize: minFontSize, lines, lineHeight: Math.round(minFontSize * 1.15) };
     }
 
-    function drawTextBlock(lines, fontSize, lineHeight, startY, fromBottom = false, w = 800, h = 600) {
+    function drawTextBlock(lines, fontSize, lineHeight, edgeMargin, fromBottom, w, h) {
       if (!lines.length) return;
-      ctx.font = `900 ${fontSize}px Impact, "Arial Black", "Segoe UI", sans-serif`;
+      ctx.save();
+      ctx.filter = 'none';
+      ctx.globalAlpha = 1;
+      ctx.font = `700 ${fontSize}px "Arial Black", Impact, "Segoe UI", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#000000';
-      ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.14));
+      ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.1));
       ctx.lineJoin = 'round';
       ctx.miterLimit = 2;
 
       const blockHeight = lines.length * lineHeight;
-      const topEdge = fromBottom ? (h - startY - blockHeight) : startY;
+      const topEdge = fromBottom
+        ? Math.max(edgeMargin, h - edgeMargin - blockHeight)
+        : Math.min(Math.max(edgeMargin, 0), Math.max(0, h - edgeMargin - blockHeight));
 
       lines.forEach((line, idx) => {
         const y = topEdge + idx * lineHeight;
         ctx.strokeText(line, w / 2, y);
         ctx.fillText(line, w / 2, y);
       });
+      ctx.restore();
     }
 
     function renderFrameWithBackground(bgIndex, topText, bottomText, animating = false, phase = 0) {
@@ -418,57 +443,61 @@
       const h = canvas.height;
       const bg = BACKGROUNDS[bgIndex % BACKGROUNDS.length];
 
+      ctx.save();
+      ctx.filter = 'none';
+      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, w, h);
 
       // 1. Змінний фон
       bg.draw(ctx, w, h, phase);
 
-      // 2. Повний кадр без обрізання країв
-      ctx.save();
-      ctx.filter = animating ? 'contrast(1.1) saturate(1.2)' : 'contrast(1.05) saturate(1.1)';
-      ctx.globalAlpha = animating ? 0.82 : 0.9;
+      // 2. Повний кадр без кропу/зуму
+      ctx.filter = animating ? 'contrast(1.08) saturate(1.18)' : 'contrast(1.04) saturate(1.08)';
+      ctx.globalAlpha = animating ? 0.82 : 0.88;
       ctx.drawImage(rawFrameImage, 0, 0, w, h);
-      ctx.restore();
+      ctx.filter = 'none';
+      ctx.globalAlpha = 1;
 
-      // Легке затемнення зверху і знизу для читабельності тексту
-      const topGrad = ctx.createLinearGradient(0, 0, 0, h * 0.28);
+      // М'яке затемнення зверху та знизу для контрасту підписів
+      const topGrad = ctx.createLinearGradient(0, 0, 0, h * 0.3);
       topGrad.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
       topGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = topGrad;
-      ctx.fillRect(0, 0, w, h * 0.28);
+      ctx.fillRect(0, 0, w, h * 0.3);
 
-      const botGrad = ctx.createLinearGradient(0, h * 0.72, 0, h);
+      const botGrad = ctx.createLinearGradient(0, h * 0.7, 0, h);
       botGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
       botGrad.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
       ctx.fillStyle = botGrad;
-      ctx.fillRect(0, h * 0.72, w, h * 0.28);
+      ctx.fillRect(0, h * 0.7, w, h * 0.3);
 
       if (animating) {
         const scanY = ((Math.sin(phase) + 1) / 2) * h;
         const scanGrad = ctx.createLinearGradient(0, scanY - 24, 0, scanY + 24);
         scanGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        scanGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.24)');
+        scanGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.22)');
         scanGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.fillStyle = scanGrad;
         ctx.fillRect(0, scanY - 24, w, 48);
       }
 
-      // 3. Мемний текст з автопідбором під рамки
-      const padX = Math.round(w * 0.06);
-      const maxWidth = w - padX * 2;
-      const maxBlockHeight = Math.round(h * 0.24);
-      const baseFontSize = Math.max(20, Math.round(Math.min(w, h) * 0.062));
-      const marginY = Math.max(14, Math.round(h * 0.03));
+      // 3. Безпечні поля й автопідбір тексту, щоб нічого не виходило за краї
+      const padX = Math.max(20, Math.round(w * 0.08));
+      const maxWidth = Math.max(80, w - padX * 2);
+      const edgeMargin = Math.max(16, Math.round(h * 0.035));
+      const maxBlockHeight = Math.max(40, Math.round(h * 0.25));
+      const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.05));
 
       if (topText) {
-        const topFit = fitMemeLines(ctx, topText, maxWidth, maxBlockHeight, baseFontSize);
-        drawTextBlock(topFit.lines, topFit.fontSize, topFit.lineHeight, marginY, false, w, h);
+        const topFit = fitMemeLines(ctx, topText, maxWidth, maxBlockHeight, startFontSize);
+        drawTextBlock(topFit.lines, topFit.fontSize, topFit.lineHeight, edgeMargin, false, w, h);
       }
 
       if (bottomText) {
-        const botFit = fitMemeLines(ctx, bottomText, maxWidth, maxBlockHeight, baseFontSize);
-        drawTextBlock(botFit.lines, botFit.fontSize, botFit.lineHeight, marginY, true, w, h);
+        const botFit = fitMemeLines(ctx, bottomText, maxWidth, maxBlockHeight, startFontSize);
+        drawTextBlock(botFit.lines, botFit.fontSize, botFit.lineHeight, edgeMargin, true, w, h);
       }
+      ctx.restore();
     }
 
     function startBackgroundAnimation() {
