@@ -309,13 +309,14 @@
     const pickPhotoBtn = document.getElementById('pickPhotoBtn');
     const galleryInput = document.getElementById('galleryInput');
     const captureBtn = document.getElementById('captureBtn');
-    const captionEditor = document.getElementById('captionEditor');
-    const topTextInput = document.getElementById('topTextInput');
-    const bottomTextInput = document.getElementById('bottomTextInput');
     const rerollBtn = document.getElementById('rerollBtn');
     const retakeBtn = document.getElementById('retakeBtn');
     const saveBtn = document.getElementById('saveBtn');
     const downloadBtn = document.getElementById('downloadBtn');
+    const captionEditor = document.getElementById('captionEditor');
+    const topTextInput = document.getElementById('topTextInput');
+    const bottomTextInput = document.getElementById('bottomTextInput');
+    const clearCaptionsBtn = document.getElementById('clearCaptionsBtn');
     const galleryEl = document.getElementById('gallery');
 
     let currentStream = null;
@@ -591,6 +592,7 @@
       const cleanDataUrl = rawFrameImage.toDataURL('image/jpeg', 0.85);
       statusEl.textContent = '🔥 Генерується мем...';
       captureBtn.disabled = true;
+      pickPhotoBtn.disabled = true;
       rerollBtn.disabled = true;
       retakeBtn.disabled = true;
       saveBtn.disabled = true;
@@ -661,6 +663,7 @@
       canvas.classList.remove('hidden');
       cameraControls.classList.add('hidden');
       resultControls.classList.remove('hidden');
+      captionEditor.classList.add('hidden');
 
       await generateCaption();
     });
@@ -678,7 +681,6 @@
       saveBtn.textContent = '💾 Зберегти';
     }
 
-    const clearCaptionsBtn = document.getElementById('clearCaptionsBtn');
     topTextInput.addEventListener('input', syncInputsAndRender);
     bottomTextInput.addEventListener('input', syncInputsAndRender);
     clearCaptionsBtn.addEventListener('click', () => {
@@ -845,7 +847,3 @@
   </script>
 </body>
 </html>
-
-
-
-
