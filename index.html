@@ -259,6 +259,7 @@
     <div id="captionEditor" class="caption-editor hidden">
       <input id="topTextInput" class="caption-input" type="text" maxlength="140" placeholder="Верхній підпис..." autocomplete="off" />
       <input id="bottomTextInput" class="caption-input" type="text" maxlength="140" placeholder="Нижній підпис..." autocomplete="off" />
+      <button id="clearCaptionsBtn" class="btn-secondary" type="button" style="min-height: 38px; padding: 8px 12px; font-size: 0.88rem;">🧹 Очистити текст</button>
     </div>
   </div>
 
@@ -677,8 +678,15 @@
       saveBtn.textContent = '💾 Зберегти';
     }
 
+    const clearCaptionsBtn = document.getElementById('clearCaptionsBtn');
     topTextInput.addEventListener('input', syncInputsAndRender);
     bottomTextInput.addEventListener('input', syncInputsAndRender);
+    clearCaptionsBtn.addEventListener('click', () => {
+      pulse(10);
+      topTextInput.value = '';
+      bottomTextInput.value = '';
+      syncInputsAndRender();
+    });
 
     pickPhotoBtn.addEventListener('click', () => {
       if (!isGenerating) galleryInput.click();
@@ -837,6 +845,7 @@
   </script>
 </body>
 </html>
+
 
 
 
