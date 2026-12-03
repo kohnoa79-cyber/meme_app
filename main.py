@@ -299,3 +299,8 @@ def pick_styled_caption(style: str, fallback_list):
     import random
     return random.choice(fallback_list)
 
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
