@@ -205,10 +205,32 @@
 
   <script>
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch((err) => console.error(err));
+      let reloadedOnUpdate = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!reloadedOnUpdate) {
+          reloadedOnUpdate = true;
+          window.location.reload();
+        }
+      });
+
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('/sw.js');
+          await reg.update();
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch (err) {
+          console.error(err);
+        }
       });
     }
+
+    self?.addEventListener?.('message', (event) => {
+      if (event.data && event.data.type === 'SKIP_WAITING' && self.skipWaiting) {
+        self.skipWaiting();
+      }
+    });
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
@@ -383,7 +405,7 @@
       isGenerating = true;
 
       const cleanDataUrl = rawFrameImage.toDataURL('image/jpeg', 0.85);
-      statusEl.textContent = '🔥 Генерую жорсткий підпис...';
+      statusEl.textContent = '🔥 Генерую підпис...';
       captureBtn.disabled = true;
       rerollBtn.disabled = true;
       retakeBtn.disabled = true;
