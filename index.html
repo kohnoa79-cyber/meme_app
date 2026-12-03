@@ -191,7 +191,7 @@
     </div>
 
     <div id="resultControls" class="controls hidden">
-      <button id="rerollBtn" class="btn-accent" type="button">🎲 Інший підпис</button>
+      <button id="rerollBtn" class="btn-accent" type="button">🎲 Інший мем</button>
       <button id="retakeBtn" class="btn-secondary" type="button">↩️ Перезняти</button>
       <button id="saveBtn" class="btn-success" type="button">💾 Зберегти</button>
       <button id="downloadBtn" class="btn-primary" type="button">⬇️ Скачати</button>
@@ -229,9 +229,15 @@
     let currentStream = null;
     let facingMode = 'user';
     let rawFrameImage = null;
+    let currentTemplateImg = null;
+    let currentFaceSpec = { x: 256, y: 290, w: 140, h: 165 };
     let currentTopText = '';
     let currentBottomText = '';
     let isGenerating = false;
+
+    const faceDetector = ('FaceDetector' in window)
+      ? new FaceDetector({ fastMode: true, maxDetectedFaces: 1 })
+      : null;
 
     async function startCamera() {
       if (currentStream) {
@@ -260,6 +266,61 @@
       startCamera();
     });
 
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    async function extractFaceCanvas(frameCanvas) {
+      const fw = frameCanvas.width;
+      const fh = frameCanvas.height;
+      let sx = fw * 0.28;
+      let sy = fh * 0.18;
+      let sw = fw * 0.44;
+      let sh = fh * 0.52;
+
+      if (faceDetector) {
+        try {
+          const faces = await faceDetector.detect(frameCanvas);
+          if (faces && faces.length > 0) {
+            const box = faces[0].boundingBox;
+            const padW = box.width * 0.25;
+            const padH = box.height * 0.3;
+            sx = Math.max(0, box.x - padW);
+            sy = Math.max(0, box.y - padH);
+            sw = Math.min(fw - sx, box.width + padW * 2);
+            sh = Math.min(fh - sy, box.height + padH * 2);
+          }
+        } catch (_) {}
+      }
+
+      const out = document.createElement('canvas');
+      out.width = 240;
+      out.height = 280;
+      const octx = out.getContext('2d');
+      octx.drawImage(frameCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+
+      // М'яка овальна маска для плавного вшивання в мем
+      octx.globalCompositeOperation = 'destination-in';
+      const grad = octx.createRadialGradient(
+        out.width * 0.5, out.height * 0.5, out.width * 0.18,
+        out.width * 0.5, out.height * 0.5, out.width * 0.52
+      );
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(0.75, 'rgba(0,0,0,0.92)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, out.width, out.height);
+      octx.globalCompositeOperation = 'source-over';
+
+      return out;
+    }
+
     function breakLongWord(context, word, maxWidth) {
       if (context.measureText(word).width <= maxWidth) return [word];
       const parts = [];
@@ -286,7 +347,6 @@
 
       const lines = [];
       let line = '';
-
       for (let i = 0; i < words.length; i++) {
         const testLine = line ? line + ' ' + words[i] : words[i];
         if (context.measureText(testLine).width > maxWidth && line) {
@@ -350,21 +410,35 @@
       ctx.restore();
     }
 
-    function renderMeme(topText, bottomText) {
-      if (!rawFrameImage) return;
-      const w = canvas.width;
-      const h = canvas.height;
+    async function renderMemeComposite(faceCanvas, templateImg, faceSpec, topText, bottomText) {
+      const w = templateImg ? templateImg.width : 512;
+      const h = templateImg ? templateImg.height : 512;
+      canvas.width = w;
+      canvas.height = h;
 
       ctx.save();
-      ctx.filter = 'none';
-      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(rawFrameImage, 0, 0, w, h);
+
+      if (templateImg) {
+        ctx.drawImage(templateImg, 0, 0, w, h);
+      } else if (rawFrameImage) {
+        ctx.drawImage(rawFrameImage, 0, 0, w, h);
+      }
+
+      if (faceCanvas && templateImg) {
+        const scaleX = w / 512;
+        const scaleY = h / 512;
+        const targetW = (faceSpec.w || 140) * scaleX;
+        const targetH = (faceSpec.h || 165) * scaleY;
+        const targetX = (faceSpec.x || 256) * scaleX - targetW / 2;
+        const targetY = (faceSpec.y || 290) * scaleY - targetH / 2;
+        ctx.drawImage(faceCanvas, targetX, targetY, targetW, targetH);
+      }
 
       const padX = Math.max(20, Math.round(w * 0.08));
       const maxWidth = Math.max(80, w - padX * 2);
       const edgeMargin = Math.max(16, Math.round(h * 0.035));
-      const maxBlockHeight = Math.max(40, Math.round(h * 0.25));
+      const maxBlockHeight = Math.max(40, Math.round(h * 0.24));
       const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.05));
 
       if (topText) {
@@ -379,33 +453,46 @@
       ctx.restore();
     }
 
-    async function generateCaption() {
+    let currentFaceCanvas = null;
+
+    async function generateFaceMeme() {
       if (!rawFrameImage || isGenerating) return;
       isGenerating = true;
 
-      const cleanDataUrl = rawFrameImage.toDataURL('image/jpeg', 0.85);
-      statusEl.textContent = '😏 Підбираю стьоб...';
+      statusEl.textContent = '😏 Вшиваю пику в мем і підбираю підйоб...';
       captureBtn.disabled = true;
       rerollBtn.disabled = true;
       retakeBtn.disabled = true;
       saveBtn.disabled = true;
 
-      renderMeme('', '');
-
       try {
+        if (!currentFaceCanvas) {
+          currentFaceCanvas = await extractFaceCanvas(rawFrameImage);
+        }
+        const cleanDataUrl = rawFrameImage.toDataURL('image/jpeg', 0.85);
         const res = await fetch('/api/suggest-text', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image_base64: cleanDataUrl })
         });
         const data = await res.json();
+
         currentTopText = data.top || '';
         currentBottomText = data.bottom || '';
+        currentFaceSpec = data.face || { x: 256, y: 290, w: 140, h: 165 };
+        currentTemplateImg = data.template_url ? await loadImage(data.template_url) : null;
+
+        await renderMemeComposite(
+          currentFaceCanvas,
+          currentTemplateImg,
+          currentFaceSpec,
+          currentTopText,
+          currentBottomText
+        );
       } catch (err) {
-        statusEl.textContent = 'Помилка підбору підпису. Спробуй ще раз.';
+        statusEl.textContent = 'Помилка генерації мему. Спробуй ще раз.';
         console.error(err);
       } finally {
-        renderMeme(currentTopText, currentBottomText);
         statusEl.textContent = '';
         captureBtn.disabled = false;
         rerollBtn.disabled = false;
@@ -421,9 +508,6 @@
 
       const w = video.videoWidth;
       const h = video.videoHeight;
-      canvas.width = w;
-      canvas.height = h;
-
       const offscreen = document.createElement('canvas');
       offscreen.width = w;
       offscreen.height = h;
@@ -435,17 +519,18 @@
       }
       offCtx.drawImage(video, 0, 0, w, h);
       rawFrameImage = offscreen;
+      currentFaceCanvas = null;
 
       video.classList.add('hidden');
       canvas.classList.remove('hidden');
       cameraControls.classList.add('hidden');
       resultControls.classList.remove('hidden');
 
-      await generateCaption();
+      await generateFaceMeme();
     });
 
     rerollBtn.addEventListener('click', async () => {
-      await generateCaption();
+      await generateFaceMeme();
     });
 
     retakeBtn.addEventListener('click', () => {
