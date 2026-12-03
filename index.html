@@ -323,6 +323,27 @@
     let currentTopText = '';
     let currentBottomText = '';
     let isGenerating = false;
+    const recentCaptions = [];
+
+    function pulse(ms = 15) {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(ms); } catch (_) {}
+      }
+    }
+
+    function rememberCaption(top, bottom) {
+      const key = `${(top || '').trim().toUpperCase()}|${(bottom || '').trim().toUpperCase()}`;
+      if (!key || key === '|') return;
+      const idx = recentCaptions.indexOf(key);
+      if (idx !== -1) recentCaptions.splice(idx, 1);
+      recentCaptions.push(key);
+      if (recentCaptions.length > 12) recentCaptions.shift();
+    }
+
+    function isSeenCaption(top, bottom) {
+      const key = `${(top || '').trim().toUpperCase()}|${(bottom || '').trim().toUpperCase()}`;
+      return recentCaptions.includes(key);
+    }
 
     function stopStream() {
       if (currentStream) {
@@ -576,14 +597,25 @@
       renderMeme('', '');
 
       try {
-        const res = await fetch('/api/suggest-text', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image_base64: cleanDataUrl })
-        });
-        const data = await res.json();
-        currentTopText = data.top || '';
-        currentBottomText = data.bottom || '';
+        let top = '';
+        let bottom = '';
+        const maxAttempts = 3;
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          const res = await fetch('/api/suggest-text', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_base64: cleanDataUrl })
+          });
+          const data = await res.json();
+          top = data.top || '';
+          bottom = data.bottom || '';
+          if (!isSeenCaption(top, bottom)) break;
+        }
+
+        currentTopText = top;
+        currentBottomText = bottom;
+        rememberCaption(currentTopText, currentBottomText);
       } catch (err) {
         statusEl.textContent = 'Помилка генерації підпису. Спробуй ще раз.';
         console.error(err);
@@ -605,6 +637,7 @@
 
     captureBtn.addEventListener('click', async () => {
       if (!video.videoWidth || isGenerating) return;
+      pulse(18);
 
       const w = video.videoWidth;
       const h = video.videoHeight;
@@ -632,6 +665,7 @@
     });
 
     rerollBtn.addEventListener('click', async () => {
+      pulse(12);
       await generateCaption();
     });
 
@@ -718,6 +752,8 @@
           })
         });
         saveBtn.textContent = '✅ Збережено';
+        saveBtn.disabled = true;
+        pulse(20);
         loadGallery();
       } catch (err) {
         saveBtn.disabled = false;
@@ -801,5 +837,6 @@
   </script>
 </body>
 </html>
+
 
 
