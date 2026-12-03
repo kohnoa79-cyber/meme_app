@@ -143,6 +143,30 @@
       background: #2ed573;
       color: #121212;
     }
+    .caption-editor {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .caption-input {
+      width: 100%;
+      background: #121212;
+      color: #f5f5f5;
+      border: 1px solid #3a3f4b;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+    }
+    .caption-input:focus {
+      border-color: #ffa502;
+    }
+    .caption-input::placeholder {
+      color: #888;
+      font-weight: 400;
+    }
     .status {
       font-size: 0.92rem;
       color: #ffa502;
@@ -217,9 +241,12 @@
 
     <div id="status" class="status"></div>
 
+    <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+
     <div id="cameraControls" class="controls">
       <button id="switchCamBtn" class="btn-secondary" type="button">🔄 Камера</button>
-      <button id="captureBtn" class="btn-primary" type="button">📸 Зробити мем</button>
+      <button id="pickPhotoBtn" class="btn-secondary" type="button">🖼️ Галерея</button>
+      <button id="captureBtn" class="btn-primary" type="button" style="grid-column: 1 / -1;">📸 Зробити мем</button>
     </div>
 
     <div id="resultControls" class="controls hidden">
@@ -227,6 +254,11 @@
       <button id="retakeBtn" class="btn-secondary" type="button">↩️ Перезняти</button>
       <button id="saveBtn" class="btn-success" type="button">💾 Зберегти</button>
       <button id="downloadBtn" class="btn-primary" type="button">📤 Зберегти / Надіслати</button>
+    </div>
+
+    <div id="captionEditor" class="caption-editor hidden">
+      <input id="topTextInput" class="caption-input" type="text" maxlength="140" placeholder="Верхній підпис..." autocomplete="off" />
+      <input id="bottomTextInput" class="caption-input" type="text" maxlength="140" placeholder="Нижній підпис..." autocomplete="off" />
     </div>
   </div>
 
@@ -273,7 +305,12 @@
     const resultControls = document.getElementById('resultControls');
 
     const switchCamBtn = document.getElementById('switchCamBtn');
+    const pickPhotoBtn = document.getElementById('pickPhotoBtn');
+    const galleryInput = document.getElementById('galleryInput');
     const captureBtn = document.getElementById('captureBtn');
+    const captionEditor = document.getElementById('captionEditor');
+    const topTextInput = document.getElementById('topTextInput');
+    const bottomTextInput = document.getElementById('bottomTextInput');
     const rerollBtn = document.getElementById('rerollBtn');
     const retakeBtn = document.getElementById('retakeBtn');
     const saveBtn = document.getElementById('saveBtn');
@@ -551,9 +588,13 @@
         statusEl.textContent = 'Помилка генерації підпису. Спробуй ще раз.';
         console.error(err);
       } finally {
+        topTextInput.value = currentTopText;
+        bottomTextInput.value = currentBottomText;
         renderMeme(currentTopText, currentBottomText);
+        captionEditor.classList.remove('hidden');
         statusEl.textContent = '';
         captureBtn.disabled = false;
+        pickPhotoBtn.disabled = false;
         rerollBtn.disabled = false;
         retakeBtn.disabled = false;
         saveBtn.disabled = false;
@@ -594,10 +635,68 @@
       await generateCaption();
     });
 
+    function syncInputsAndRender() {
+      currentTopText = topTextInput.value;
+      currentBottomText = bottomTextInput.value;
+      renderMeme(currentTopText, currentBottomText);
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 Зберегти';
+    }
+
+    topTextInput.addEventListener('input', syncInputsAndRender);
+    bottomTextInput.addEventListener('input', syncInputsAndRender);
+
+    pickPhotoBtn.addEventListener('click', () => {
+      if (!isGenerating) galleryInput.click();
+    });
+
+    galleryInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      galleryInput.value = '';
+      if (!file || isGenerating) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const maxSide = 1280;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxSide || h > maxSide) {
+            const scale = Math.min(maxSide / w, maxSide / h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+
+          canvas.width = w;
+          canvas.height = h;
+
+          const offscreen = document.createElement('canvas');
+          offscreen.width = w;
+          offscreen.height = h;
+          const offCtx = offscreen.getContext('2d');
+          offCtx.drawImage(img, 0, 0, w, h);
+          rawFrameImage = offscreen;
+
+          stopStream();
+          video.classList.add('hidden');
+          canvas.classList.remove('hidden');
+          cameraControls.classList.add('hidden');
+          resultControls.classList.remove('hidden');
+          captionEditor.classList.add('hidden');
+
+          await generateCaption();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
     retakeBtn.addEventListener('click', () => {
       canvas.classList.add('hidden');
       video.classList.remove('hidden');
       resultControls.classList.add('hidden');
+      captionEditor.classList.add('hidden');
       cameraControls.classList.remove('hidden');
       statusEl.textContent = '';
       startCamera();
@@ -702,4 +801,5 @@
   </script>
 </body>
 </html>
+
 
