@@ -13,6 +13,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Мемогенератор" />
 
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+
   <style>
     * { box-sizing: border-box; }
     body {
@@ -226,124 +228,130 @@
     const downloadBtn = document.getElementById('downloadBtn');
     const galleryEl = document.getElementById('gallery');
 
+    // Сцени-фони позаду людини
     const BACKGROUNDS = [
       {
-        name: 'neon_cyber',
+        name: 'galaxy_portal',
         draw: (context, w, h, t = 0) => {
           const grad = context.createLinearGradient(0, 0, w, h);
-          grad.addColorStop(0, '#1a0b2e');
-          grad.addColorStop(0.5, '#6b1d5f');
-          grad.addColorStop(1, '#ff4757');
+          grad.addColorStop(0, '#0f0c29');
+          grad.addColorStop(0.5, '#302b63');
+          grad.addColorStop(1, '#24243e');
           context.fillStyle = grad;
           context.fillRect(0, 0, w, h);
 
-          const orb = context.createRadialGradient(
-            w * (0.25 + 0.1 * Math.sin(t)),
-            h * 0.35,
-            10,
-            w * 0.5,
-            h * 0.5,
-            Math.max(w, h) * 0.8
-          );
-          orb.addColorStop(0, 'rgba(0, 255, 224, 0.35)');
-          orb.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          context.fillStyle = orb;
-          context.fillRect(0, 0, w, h);
+          for (let i = 0; i < 6; i++) {
+            const angle = t * 0.7 + i * 1.05;
+            const cx = w * (0.5 + 0.28 * Math.cos(angle));
+            const cy = h * (0.45 + 0.22 * Math.sin(angle));
+            const r = Math.min(w, h) * (0.18 + 0.05 * Math.sin(t + i));
+            const rg = context.createRadialGradient(cx, cy, 4, cx, cy, r);
+            rg.addColorStop(0, i % 2 === 0 ? 'rgba(255, 71, 87, 0.55)' : 'rgba(0, 210, 211, 0.55)');
+            rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            context.fillStyle = rg;
+            context.fillRect(0, 0, w, h);
+          }
         }
       },
       {
-        name: 'gold_hype',
+        name: 'sunset_stadium',
         draw: (context, w, h, t = 0) => {
-          const grad = context.createLinearGradient(0, h, w, 0);
-          grad.addColorStop(0, '#141414');
-          grad.addColorStop(0.55, '#7a2e00');
-          grad.addColorStop(1, '#ffa502');
-          context.fillStyle = grad;
+          const sky = context.createLinearGradient(0, 0, 0, h);
+          sky.addColorStop(0, '#ff512f');
+          sky.addColorStop(0.55, '#dd2476');
+          sky.addColorStop(1, '#1f1c2c');
+          context.fillStyle = sky;
           context.fillRect(0, 0, w, h);
 
-          const glow = context.createRadialGradient(
-            w * (0.7 + 0.08 * Math.cos(t)),
-            h * 0.25,
-            15,
-            w * 0.6,
-            h * 0.4,
-            Math.max(w, h) * 0.85
-          );
-          glow.addColorStop(0, 'rgba(255, 230, 120, 0.38)');
-          glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          context.fillStyle = glow;
+          const sunX = w * (0.5 + 0.12 * Math.sin(t * 0.6));
+          const sunY = h * 0.36;
+          const sun = context.createRadialGradient(sunX, sunY, 12, sunX, sunY, Math.min(w, h) * 0.45);
+          sun.addColorStop(0, 'rgba(255, 234, 167, 0.95)');
+          sun.addColorStop(0.4, 'rgba(255, 165, 2, 0.45)');
+          sun.addColorStop(1, 'rgba(255, 81, 47, 0)');
+          context.fillStyle = sun;
           context.fillRect(0, 0, w, h);
+
+          // Стилізовані промені на фоні
+          context.save();
+          context.translate(sunX, sunY);
+          context.rotate(t * 0.15);
+          for (let i = 0; i < 12; i++) {
+            context.rotate(Math.PI / 6);
+            context.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            context.fillRect(-14, 0, 28, Math.max(w, h));
+          }
+          context.restore();
         }
       },
       {
-        name: 'deep_meme_blue',
+        name: 'matrix_emerald',
         draw: (context, w, h, t = 0) => {
-          const grad = context.createLinearGradient(0, 0, w, h);
-          grad.addColorStop(0, '#090d16');
-          grad.addColorStop(0.5, '#1e3799');
-          grad.addColorStop(1, '#4a69bd');
+          const bg = context.createLinearGradient(0, 0, w, h);
+          bg.addColorStop(0, '#051912');
+          bg.addColorStop(0.6, '#0b3d2e');
+          bg.addColorStop(1, '#135e46');
+          context.fillStyle = bg;
+          context.fillRect(0, 0, w, h);
+
+          const cols = 12;
+          const colW = w / cols;
+          for (let c = 0; c < cols; c++) {
+            const x = c * colW + colW * 0.5;
+            const y = (((t * 140 + c * 97) % (h + 160)) - 80);
+            const g = context.createLinearGradient(x, y - 90, x, y + 60);
+            g.addColorStop(0, 'rgba(46, 213, 115, 0)');
+            g.addColorStop(0.7, 'rgba(46, 213, 115, 0.35)');
+            g.addColorStop(1, 'rgba(186, 255, 201, 0.75)');
+            context.fillStyle = g;
+            context.fillRect(c * colW + 4, y - 90, Math.max(4, colW - 8), 150);
+          }
+        }
+      },
+      {
+        name: 'fire_arena',
+        draw: (context, w, h, t = 0) => {
+          const grad = context.createLinearGradient(0, h, 0, 0);
+          grad.addColorStop(0, '#ff3838');
+          grad.addColorStop(0.45, '#7a1010');
+          grad.addColorStop(1, '#120808');
           context.fillStyle = grad;
           context.fillRect(0, 0, w, h);
 
-          const pulse = context.createRadialGradient(
-            w * 0.5,
-            h * (0.5 + 0.06 * Math.sin(t)),
+          for (let i = 0; i < 9; i++) {
+            const fx = w * ((i + 0.5) / 9) + Math.sin(t * 2 + i) * 16;
+            const fy = h * (0.78 - ((t * 0.35 + i * 0.17) % 0.65));
+            const fr = Math.min(w, h) * 0.16;
+            const fg = context.createRadialGradient(fx, fy, 4, fx, fy, fr);
+            fg.addColorStop(0, 'rgba(255, 214, 102, 0.55)');
+            fg.addColorStop(0.5, 'rgba(255, 71, 87, 0.28)');
+            fg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            context.fillStyle = fg;
+            context.fillRect(0, 0, w, h);
+          }
+        }
+      },
+      {
+        name: 'electric_royal',
+        draw: (context, w, h, t = 0) => {
+          const grad = context.createLinearGradient(w, 0, 0, h);
+          grad.addColorStop(0, '#00b4db');
+          grad.addColorStop(0.5, '#0083b0');
+          grad.addColorStop(1, '#141e30');
+          context.fillStyle = grad;
+          context.fillRect(0, 0, w, h);
+
+          const wave = context.createRadialGradient(
+            w * (0.5 + 0.2 * Math.cos(t)),
+            h * (0.5 + 0.15 * Math.sin(t)),
             20,
             w * 0.5,
             h * 0.5,
             Math.max(w, h) * 0.75
           );
-          pulse.addColorStop(0, 'rgba(120, 224, 143, 0.28)');
-          pulse.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          context.fillStyle = pulse;
-          context.fillRect(0, 0, w, h);
-        }
-      },
-      {
-        name: 'crimson_drama',
-        draw: (context, w, h, t = 0) => {
-          const grad = context.createLinearGradient(0, 0, 0, h);
-          grad.addColorStop(0, '#1f0308');
-          grad.addColorStop(0.5, '#8b0000');
-          grad.addColorStop(1, '#ff6b81');
-          context.fillStyle = grad;
-          context.fillRect(0, 0, w, h);
-
-          const spot = context.createRadialGradient(
-            w * (0.5 + 0.1 * Math.sin(t)),
-            h * 0.2,
-            10,
-            w * 0.5,
-            h * 0.35,
-            Math.max(w, h) * 0.8
-          );
-          spot.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-          spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          context.fillStyle = spot;
-          context.fillRect(0, 0, w, h);
-        }
-      },
-      {
-        name: 'acid_lime',
-        draw: (context, w, h, t = 0) => {
-          const grad = context.createLinearGradient(w, 0, 0, h);
-          grad.addColorStop(0, '#0f2027');
-          grad.addColorStop(0.5, '#2c5364');
-          grad.addColorStop(1, '#2ed573');
-          context.fillStyle = grad;
-          context.fillRect(0, 0, w, h);
-
-          const flare = context.createRadialGradient(
-            w * 0.3,
-            h * (0.7 + 0.07 * Math.cos(t)),
-            15,
-            w * 0.4,
-            h * 0.6,
-            Math.max(w, h) * 0.8
-          );
-          flare.addColorStop(0, 'rgba(255, 242, 0, 0.28)');
-          flare.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          context.fillStyle = flare;
+          wave.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+          wave.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          context.fillStyle = wave;
           context.fillRect(0, 0, w, h);
         }
       }
@@ -351,12 +359,64 @@
 
     let currentStream = null;
     let facingMode = 'user';
-    let rawFrameImage = null;
+    let rawFrameImage = null; // чистий кадр для відправки на бекенд
+    let personCutoutCanvas = null; // вирізана людина без старого фону
+    let hasSegmentationMask = false;
+    let segmenter = null;
+    let segmenterReady = false;
+
     let currentTopText = '';
     let currentBottomText = '';
     let currentBgIndex = 0;
     let bgCycleTimer = null;
     let isGenerating = false;
+
+    function initSegmenter() {
+      if (typeof SelfieSegmentation === 'undefined') return;
+      try {
+        segmenter = new SelfieSegmentation({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+        });
+        segmenter.setOptions({
+          modelSelection: 1
+        });
+        segmenter.onResults((results) => {
+          if (!rawFrameImage || !results.segmentationMask) return;
+          const w = rawFrameImage.width;
+          const h = rawFrameImage.height;
+
+          const cutCanvas = document.createElement('canvas');
+          cutCanvas.width = w;
+          cutCanvas.height = h;
+          const cutCtx = cutCanvas.getContext('2d');
+
+          cutCtx.clearRect(0, 0, w, h);
+          cutCtx.drawImage(results.segmentationMask, 0, 0, w, h);
+          cutCtx.globalCompositeOperation = 'source-in';
+          cutCtx.drawImage(rawFrameImage, 0, 0, w, h);
+          cutCtx.globalCompositeOperation = 'source-over';
+
+          personCutoutCanvas = cutCanvas;
+          hasSegmentationMask = true;
+        });
+        segmenterReady = true;
+      } catch (err) {
+        console.warn('Сегментація недоступна, використаємо запасний режим:', err);
+      }
+    }
+
+    initSegmenter();
+
+    async function segmentPersonFromFrame() {
+      hasSegmentationMask = false;
+      personCutoutCanvas = null;
+      if (!segmenterReady || !segmenter || !rawFrameImage) return;
+      try {
+        await segmenter.send({ image: rawFrameImage });
+      } catch (err) {
+        console.warn('Не вдалося виконати сегментацію кадру:', err);
+      }
+    }
 
     async function startCamera() {
       if (currentStream) {
@@ -475,7 +535,7 @@
       ctx.restore();
     }
 
-    function renderFrameWithBackground(bgIndex, topText, bottomText, animating = false, phase = 0) {
+    function renderComposite(bgIndex, topText, bottomText, phase = 0) {
       if (!rawFrameImage) return;
       const w = canvas.width;
       const h = canvas.height;
@@ -486,36 +546,17 @@
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, w, h);
 
+      // 1. Повністю новий фон позаду людини
       bg.draw(ctx, w, h, phase);
 
-      ctx.filter = animating ? 'contrast(1.08) saturate(1.18)' : 'contrast(1.04) saturate(1.08)';
-      ctx.globalAlpha = animating ? 0.82 : 0.88;
-      ctx.drawImage(rawFrameImage, 0, 0, w, h);
-      ctx.filter = 'none';
-      ctx.globalAlpha = 1;
-
-      const topGrad = ctx.createLinearGradient(0, 0, 0, h * 0.3);
-      topGrad.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
-      topGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = topGrad;
-      ctx.fillRect(0, 0, w, h * 0.3);
-
-      const botGrad = ctx.createLinearGradient(0, h * 0.7, 0, h);
-      botGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      botGrad.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
-      ctx.fillStyle = botGrad;
-      ctx.fillRect(0, h * 0.7, w, h * 0.3);
-
-      if (animating) {
-        const scanY = ((Math.sin(phase) + 1) / 2) * h;
-        const scanGrad = ctx.createLinearGradient(0, scanY - 24, 0, scanY + 24);
-        scanGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        scanGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.22)');
-        scanGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = scanGrad;
-        ctx.fillRect(0, scanY - 24, w, 48);
+      // 2. Людина поверх нового фону
+      if (hasSegmentationMask && personCutoutCanvas) {
+        ctx.drawImage(personCutoutCanvas, 0, 0, w, h);
+      } else {
+        ctx.drawImage(rawFrameImage, 0, 0, w, h);
       }
 
+      // 3. Мемний текст поверх сцени
       const padX = Math.max(20, Math.round(w * 0.08));
       const maxWidth = Math.max(80, w - padX * 2);
       const edgeMargin = Math.max(16, Math.round(h * 0.035));
@@ -534,8 +575,8 @@
       ctx.restore();
     }
 
-    function startBackgroundAnimation() {
-      stopBackgroundAnimation();
+    function startBackgroundCycling() {
+      stopBackgroundCycling();
       let step = 0;
       currentBgIndex = (currentBgIndex + 1) % BACKGROUNDS.length;
 
@@ -544,45 +585,54 @@
         if (step % 4 === 0) {
           currentBgIndex = (currentBgIndex + 1) % BACKGROUNDS.length;
         }
-        renderFrameWithBackground(currentBgIndex, '', '', true, step * 0.35);
-      }, 90);
+        renderComposite(currentBgIndex, '', '', step * 0.35);
+      }, 95);
     }
 
-    function stopBackgroundAnimation() {
+    function stopBackgroundCycling() {
       if (bgCycleTimer) {
         clearInterval(bgCycleTimer);
         bgCycleTimer = null;
       }
     }
 
-    async function generateMemeWithNewBackground() {
+    async function generateMeme() {
       if (!rawFrameImage || isGenerating) return;
       isGenerating = true;
 
       const cleanDataUrl = rawFrameImage.toDataURL('image/jpeg', 0.85);
-      statusEl.textContent = '🎨 Змінюю фон і підбираю підпис...';
+      statusEl.textContent = '✂️ Вирізаю фон і підбираю підпис...';
       captureBtn.disabled = true;
       rerollBtn.disabled = true;
       retakeBtn.disabled = true;
       saveBtn.disabled = true;
 
-      startBackgroundAnimation();
+      startBackgroundCycling();
 
       try {
-        const res = await fetch('/api/suggest-text', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image_base64: cleanDataUrl })
-        });
-        const data = await res.json();
-        currentTopText = data.top || '';
-        currentBottomText = data.bottom || '';
+        const [segResult, captionRes] = await Promise.allSettled([
+          segmentPersonFromFrame(),
+          fetch('/api/suggest-text', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_base64: cleanDataUrl })
+          }).then(r => r.json())
+        ]);
+
+        if (captionRes.status === 'fulfilled' && captionRes.value) {
+          currentTopText = captionRes.value.top || '';
+          currentBottomText = captionRes.value.bottom || '';
+        } else {
+          statusEl.textContent = 'Помилка підбору підпису. Спробуй ще раз.';
+        }
       } catch (err) {
-        statusEl.textContent = 'Помилка підбору підпису. Спробуй ще раз.';
+        statusEl.textContent = 'Помилка генерації мему.';
         console.error(err);
       } finally {
-        stopBackgroundAnimation();
-        renderFrameWithBackground(currentBgIndex, currentTopText, currentBottomText, false, 0);
+        stopBackgroundCycling();
+        // Автоматично обираємо новий фон після завершення підпису
+        currentBgIndex = (currentBgIndex + 1) % BACKGROUNDS.length;
+        renderComposite(currentBgIndex, currentTopText, currentBottomText, Math.random() * 6.28);
         statusEl.textContent = '';
         captureBtn.disabled = false;
         rerollBtn.disabled = false;
@@ -618,15 +668,15 @@
       cameraControls.classList.add('hidden');
       resultControls.classList.remove('hidden');
 
-      await generateMemeWithNewBackground();
+      await generateMeme();
     });
 
     rerollBtn.addEventListener('click', async () => {
-      await generateMemeWithNewBackground();
+      await generateMeme();
     });
 
     retakeBtn.addEventListener('click', () => {
-      stopBackgroundAnimation();
+      stopBackgroundCycling();
       canvas.classList.add('hidden');
       video.classList.remove('hidden');
       resultControls.classList.add('hidden');
