@@ -1,0 +1,160 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MemeMatic AI</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #121619; color: white; margin: 0; padding: 16px; display: flex; flex-direction: column; align-items: center; }
+        .phone-card { width: 100%; max-width: 390px; background: #1e2429; border-radius: 20px; padding: 16px; box-sizing: border-box; }
+        video, canvas { width: 100%; border-radius: 12px; background: #000; display: block; }
+        .controls { display: flex; gap: 10px; margin-top: 14px; }
+        button { flex: 1; padding: 11px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 0.92rem; }
+        .btn-snap { background: #14b8a6; color: #042f2e; }
+        .btn-redraw { background: #4b5563; color: white; }
+        .btn-save { background: #3b82f6; color: white; }
+        .status { margin-top: 10px; font-size: 0.85rem; color: #9ca3af; min-height: 18px; text-align: center; }
+        .gallery { width: 100%; max-width: 390px; margin-top: 24px; display: grid; gap: 14px; }
+        .meme-item { background: #1e2429; border-radius: 14px; padding: 10px; }
+        .meme-item img { width: 100%; border-radius: 10px; display: block; }
+        .meme-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .btn-dl { flex: 1; text-align: center; text-decoration: none; background: #22c55e; color: #052e16; padding: 8px 10px; border-radius: 8px; font-weight: bold; font-size: 0.85rem; }
+        .btn-del { background: #ef4444; color: white; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; flex: 0 0 auto; }
+    </style>
+</head>
+<body>
+    <h3>MemeMatic AI v4</h3>
+    <div class="phone-card">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+
+        <div class="status" id="statusText"></div>
+
+        <div class="controls">
+            <button class="btn-snap" id="snapBtn" onclick="makeMeme()">📸 Зробити мем</button>
+            <button class="btn-redraw" id="retakeBtn" style="display:none;" onclick="retake()">🔄 Наступне фото</button>
+            <button class="btn-save" id="saveBtn" style="display:none;" onclick="saveMeme()">💾 Зберегти</button>
+        </div>
+    </div>
+
+    <div class="gallery" id="gallery"></div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const snapCanvas = document.createElement('canvas');
+        const snapCtx = snapCanvas.getContext('2d');
+
+        let currentTop = "";
+        let currentBottom = "";
+
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+            .then(stream => { video.srcObject = stream; })
+            .catch(() => {
+                document.getElementById('statusText').innerText = "Не вдалося відкрити камеру (перевір дозволи)";
+            });
+
+        function drawMemeText(text, x, y, maxWidth) {
+            if (!text) return;
+            ctx.font = "900 28px Impact, Arial Black, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "white";
+            ctx.strokeStyle = "black";
+            ctx.lineWidth = 5;
+            ctx.strokeText(text, x, y, maxWidth);
+            ctx.fillText(text, x, y, maxWidth);
+        }
+
+        function renderCanvas() {
+            canvas.width = snapCanvas.width;
+            canvas.height = snapCanvas.height;
+            ctx.drawImage(snapCanvas, 0, 0);
+            drawMemeText(currentTop.toUpperCase(), canvas.width / 2, 45, canvas.width - 20);
+            drawMemeText(currentBottom.toUpperCase(), canvas.width / 2, canvas.height - 25, canvas.width - 20);
+        }
+
+        async function makeMeme() {
+            if (!video.videoWidth) return;
+            const status = document.getElementById('statusText');
+            status.innerText = "Підбираємо мем під настрій...";
+
+            snapCanvas.width = video.videoWidth;
+            snapCanvas.height = video.videoHeight;
+            snapCtx.drawImage(video, 0, 0);
+            const rawImage = snapCanvas.toDataURL('image/jpeg', 0.85);
+
+            currentTop = "";
+            currentBottom = "";
+            renderCanvas();
+
+            video.style.display = 'none';
+            canvas.style.display = 'block';
+            document.getElementById('snapBtn').style.display = 'none';
+            document.getElementById('retakeBtn').style.display = 'block';
+            document.getElementById('saveBtn').style.display = 'block';
+
+            const res = await fetch('/api/suggest-text', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image_base64: rawImage })
+            });
+            const captions = await res.json();
+
+            currentTop = captions.top || "";
+            currentBottom = captions.bottom || "";
+            renderCanvas();
+            status.innerText = "Збережи або зроби наступне фото.";
+        }
+
+        function retake() {
+            currentTop = "";
+            currentBottom = "";
+            video.style.display = 'block';
+            canvas.style.display = 'none';
+            document.getElementById('snapBtn').style.display = 'block';
+            document.getElementById('retakeBtn').style.display = 'none';
+            document.getElementById('saveBtn').style.display = 'none';
+            document.getElementById('statusText').innerText = "";
+        }
+
+        async function saveMeme() {
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            await fetch('/api/memes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    image_base64: dataUrl,
+                    top_text: currentTop,
+                    bottom_text: currentBottom
+                })
+            });
+            retake();
+            loadGallery();
+        }
+
+        async function deleteMeme(id) {
+            await fetch(`/api/memes/${id}`, { method: 'DELETE' });
+            loadGallery();
+        }
+
+        async function loadGallery() {
+            const res = await fetch('/api/memes');
+            const memes = await res.json();
+            document.getElementById('gallery').innerHTML = memes
+                .map(m => `
+                    <div class="meme-item">
+                        <img src="${m.image_url}" alt="meme">
+                        <div class="meme-actions">
+                            <a class="btn-dl" href="${m.image_url}" download="meme_${m.id}.jpg">⬇️ Скачати</a>
+                            <button class="btn-del" onclick="deleteMeme(${m.id})">🗑 Видалити</button>
+                        </div>
+                    </div>
+                `)
+                .join('');
+        }
+
+        loadGallery();
+    </script>
+</body>
+</html>
