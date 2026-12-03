@@ -44,7 +44,28 @@ ROAST_CAPTIONS = [
     ("ЗАЙОБАНЕ ЇБАЛО ЕКСПЕРТА", "З УСІХ ПИТАНЬ НІ ПРО ЩО"),
     ("ШЕДЕВР У СТИЛІ «НУ Й ХУЙНЯ ВИЙШЛА»", "АЛЕ З ПЕЧАТКОЮ ЯКОСТІ"),
     ("РОБИТЬ ЛИЦЕ «Я В ДОМІКУ»", "КОЛИ ПРИХОДИТЬ ЧАС ВІДПОВІДАТИ"),
+    ("РАДІЄ, БО ЗНАЙШОВ 20 ГРН", "І ВЖЕ УЯВИВ СЕБЕ МІЛЬЯРДЕРОМ"),
+    ("ШКАЛА САМОВПЕВНЕНОСТІ: 100%", "ШКАЛА АДЕКВАТНОСТІ: ДЕСЬ У ПІДВАЛІ"),
+    ("ВТОМИВСЯ ВІД ТОГО,", "ЩО НІХУЯ НЕ РОБИВ ЦІЛИЙ ДЕНЬ"),
+    ("ЖЕРТВА ВЛАСНИХ ДУРНИХ РІШЕНЬ", "ЗНОВУ ШУКАЄ ВИННИХ НАВКОЛО"),
+    ("ДИВИТЬСЯ ТАК, НІБИ ЩОЙНО ПРОЧИТАВ", "ІНСТРУКЦІЮ ДО ВЛАСНОГО ЖИТТЯ"),
+    ("АВТОРИТЕТ В ОЧАХ САМОГО СЕБЕ", "НА ЦЬОМУ ПОВНОВАЖЕННЯ ВСЕ"),
+    ("ЗАРАЗ БУДЕ ЛЕКЦІЯ ПРО УСПІХ", "ВІД ЛЮДИНИ, ЯКА ЗНОВУ ЗАПІЗНИЛАСЬ"),
+    ("ОЦЕ Ж ТРЕБА БУЛО ТАК", "ОПОЗОРИТИСЬ НА РІВНОМУ МІСЦІ"),
+    ("КОЛИ ПЛАН БУВ «НА ШАРУ»", "А ШАРА СЬОГОДНІ ВІДПУСТИЛА"),
+    ("ЗНОВУ КОСЯК НА КОСЯКУ", "АЛЕ СТИЛЬ ВИТРИМАНИЙ"),
 ]
+
+recent_captions = []
+
+def pick_roast() -> tuple[str, str]:
+    global recent_captions
+    fresh = [c for c in ROAST_CAPTIONS if c not in recent_captions]
+    chosen = random.choice(fresh if fresh else ROAST_CAPTIONS)
+    recent_captions.append(chosen)
+    if len(recent_captions) > 12:
+        recent_captions.pop(0)
+    return chosen
 
 def load_templates() -> list[dict]:
     valid = []
@@ -70,13 +91,12 @@ def load_templates() -> list[dict]:
         except Exception as e:
             print("Помилка читання templates.json:", repr(e))
 
-    # Підхоплюємо будь-які додаткові файли в templates/, яких ще немає в templates.json
     known_urls = {t["url"] for t in valid}
     for fname in sorted(os.listdir("templates")):
         if fname.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
             url = f"/templates/{fname}"
             if url not in known_urls:
-                top, bot = random.choice(ROAST_CAPTIONS)
+                top, bot = pick_roast()
                 valid.append({
                     "url": url,
                     "top": top,
@@ -96,13 +116,11 @@ class MemeSavePayload(BaseModel):
 def pick_template_and_roast(image_base64: str) -> dict:
     templates = load_templates()
     if not templates:
-        top, bot = random.choice(ROAST_CAPTIONS)
+        top, bot = pick_roast()
         return {"template_url": "", "top": top, "bottom": bot, "face": {"x": 256, "y": 290, "w": 140, "h": 165}}
 
     chosen = random.choice(templates)
-    top, bot = chosen["top"], chosen["bottom"]
-    if not top and not bot:
-        top, bot = random.choice(ROAST_CAPTIONS)
+    top, bot = pick_roast()
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key:
@@ -113,8 +131,8 @@ def pick_template_and_roast(image_base64: str) -> dict:
             client = genai.Client(api_key=api_key)
             prompt = (
                 "Подивися на фото людини та її вираз обличчя. "
-                "Придумай короткий їдкий мемний стьоб/підйоб (можна зі сленгом та 18+ вайбом) "
-                "для верхнього і нижнього підпису мему. Кожен рядок до 6 слів. "
+                "Придумай жорсткий, смішний мемний стьоб / підйоб (дозволено сленг, сарказм і 18+ приколи) "
+                "для верхнього і нижнього підпису мему. Кожен рядок — до 6 слів, без нудних цитат. "
                 'Відповідай СТРОГО JSON: {"top": "...", "bottom": "..."}'
             )
             resp = client.models.generate_content(
@@ -122,15 +140,16 @@ def pick_template_and_roast(image_base64: str) -> dict:
                 contents=[image, prompt],
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    temperature=0.85,
+                    temperature=0.9,
                 ),
             )
             parsed = json.loads(resp.text)
-            if parsed.get("top") or parsed.get("bottom"):
-                top = str(parsed.get("top", "")).strip()
-                bot = str(parsed.get("bottom", "")).strip()
+            ai_top = str(parsed.get("top", "")).strip()
+            ai_bot = str(parsed.get("bottom", "")).strip()
+            if ai_top or ai_bot:
+                top, bot = ai_top, ai_bot
         except Exception as e:
-            print("Gemini підпис не спрацював, беремо з шаблону:", repr(e))
+            print("Gemini підпис не спрацював, беремо стьобний варіант:", repr(e))
 
     return {
         "template_url": chosen["url"],
