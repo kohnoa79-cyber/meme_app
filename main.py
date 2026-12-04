@@ -23,6 +23,22 @@ DB_NAME = "memes.db"
 GEMINI_EXECUTOR = ThreadPoolExecutor(max_workers=2)
 GEMINI_TIMEOUT_SEC = 5.0
 
+MODE_PROMPTS = {
+    "hard": (
+        "Зроби ПОВНИЙ РОЗЙОБ: максимально жорсткий, безжальний, цинічний, 18+ мемний стьоб у стилі "
+        "жорсткого чорного гумору та брутальної підйобки (жорсткий сленг, матюки, чорний гумор, гострі уколи, "
+        "щоб аж задівало і викликало істеричний регіт). Жодних м'яких фраз, ввічливості чи солодкавих цитат."
+    ),
+    "face": (
+        "Зроби жорсткий 18+ мемний розйоб СТРОГО по виразу обличчя, погляду, міміці, втомі чи пафосу людини "
+        "на фото. Бий влучно й цинічно в те, що читається на пиці в цей момент, з жорстким сленгом і чорним гумором."
+    ),
+    "absurd": (
+        "Зроби дикий, абсурдний, несподіваний 18+ мемний стьоб на межі чорного гумору й шизо-логіки. "
+        "Неочікувані паралелі, жорсткий сленг, різкі панчі та повний треш без нудної води."
+    ),
+}
+
 
 def init_db():
     with sqlite3.connect(DB_NAME) as conn:
@@ -158,6 +174,7 @@ def _decode_base64_image(data_url_or_b64: str) -> bytes:
 
 class ImagePayload(BaseModel):
     image_base64: str
+    mode: str = "hard"
 
 
 class MemeSavePayload(BaseModel):
@@ -166,17 +183,15 @@ class MemeSavePayload(BaseModel):
     bottom_text: str = ""
 
 
-def _call_gemini_roast(image_base64: str, api_key: str) -> tuple[str, str] | None:
+def _call_gemini_roast(image_base64: str, api_key: str, mode: str) -> tuple[str, str] | None:
     img_bytes = _decode_base64_image(image_base64)
     image = Image.open(BytesIO(img_bytes))
     client = genai.Client(api_key=api_key)
     avoid_list = "\n".join(f"- {item}" for item in _recent_texts[-15:])
+    style_instruction = MODE_PROMPTS.get(mode, MODE_PROMPTS["hard"])
     prompt = (
         "Подивися на це фото людини та її вираз обличчя. "
-        "Зроби ПОВНИЙ РОЗЙОБ: максимально жорсткий, безжальний, цинічний, 18+ мемний стьоб у стилі "
-        "жорсткого чорного гумору та брутальної підйобки (жорсткий сленг, матюки, чорний гумор, гострі уколи, "
-        "щоб аж задівало і викликало істеричний регіт). Жодних м'яких фраз, ввічливості, солодкавих цитат "
-        "або нудної води — бий жорстко, смішно й влучно по виразу обличчя, погляду, втомі чи пафосу. "
+        f"{style_instruction} "
         "Верхній і нижній підпис — короткі, різкі, ударні, по 4-7 слів кожен, щоб не перевантажувати кадр. "
         "НЕ ПОВТОРЮЙ і не перефразовуй ці вже використані підписи:\n"
         f"{avoid_list}\n"
@@ -200,23 +215,23 @@ def _call_gemini_roast(image_base64: str, api_key: str) -> tuple[str, str] | Non
     return None
 
 
-def generate_roast_caption(image_base64: str) -> tuple[str, str]:
+def generate_roast_caption(image_base64: str, mode: str = "hard") -> tuple[str, str, str]:
     top, bot = pick_roast()
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key:
-        future = GEMINI_EXECUTOR.submit(_call_gemini_roast, image_base64, api_key)
+        future = GEMINI_EXECUTOR.submit(_call_gemini_roast, image_base64, api_key, mode)
         try:
             ai_result = future.result(timeout=GEMINI_TIMEOUT_SEC)
             if ai_result:
-                return ai_result
+                return ai_result[0], ai_result[1], "ai"
         except FutureTimeoutError:
             future.cancel()
             print(f"Gemini не встиг за {GEMINI_TIMEOUT_SEC}с, віддаємо жорсткий підпис з колоди")
         except Exception as e:
             print("Gemini помилка, беремо жорсткий підпис з колоди:", repr(e))
 
-    return top, bot
+    return top, bot, "deck"
 
 
 @app.get("/")
@@ -241,8 +256,8 @@ def icon():
 
 @app.post("/api/suggest-text")
 def suggest_text(payload: ImagePayload):
-    top, bottom = generate_roast_caption(payload.image_base64)
-    return {"top": top, "bottom": bottom}
+    top, bottom, source = generate_roast_caption(payload.image_base64, payload.mode)
+    return {"top": top, "bottom": bottom, "source": source}
 
 
 @app.post("/api/memes")

@@ -101,6 +101,27 @@
     .hidden {
       display: none !important;
     }
+    .pill-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .pill-btn {
+      min-height: 36px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: #272b35;
+      color: #cfd4e0;
+      border: 1px solid #353a47;
+    }
+    .pill-btn.active {
+      background: #ff4757;
+      color: #fff;
+      border-color: #ff4757;
+    }
     .controls {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -168,7 +189,7 @@
       font-weight: 400;
     }
     .status {
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: #ffa502;
       min-height: 1.2em;
       text-align: center;
@@ -234,6 +255,12 @@
   </div>
 
   <div class="card">
+    <div id="modeBar" class="pill-row" aria-label="Режим підпису">
+      <button type="button" class="pill-btn active" data-mode="hard">💀 18+ Жорстко</button>
+      <button type="button" class="pill-btn" data-mode="face">🎯 По обличчю</button>
+      <button type="button" class="pill-btn" data-mode="absurd">🤡 Абсурд</button>
+    </div>
+
     <div class="stage">
       <video id="video" class="mirror" autoplay playsinline muted></video>
       <canvas id="canvas" class="hidden"></canvas>
@@ -257,6 +284,16 @@
     </div>
 
     <div id="captionEditor" class="caption-editor hidden">
+      <div id="posBar" class="pill-row" aria-label="Позиція тексту">
+        <button type="button" class="pill-btn active" data-pos="both">↕️ Обидва</button>
+        <button type="button" class="pill-btn" data-pos="top">⬆️ Тільки верх</button>
+        <button type="button" class="pill-btn" data-pos="bottom">⬇️ Тільки низ</button>
+      </div>
+      <div id="sizeBar" class="pill-row" aria-label="Розмір шрифту">
+        <button type="button" class="pill-btn" data-size="0.82">🔤 S</button>
+        <button type="button" class="pill-btn active" data-size="1">🔤 M</button>
+        <button type="button" class="pill-btn" data-size="1.2">🔤 L</button>
+      </div>
       <input id="topTextInput" class="caption-input" type="text" maxlength="140" placeholder="Верхній підпис..." autocomplete="off" />
       <input id="bottomTextInput" class="caption-input" type="text" maxlength="140" placeholder="Нижній підпис..." autocomplete="off" />
       <button id="clearCaptionsBtn" class="btn-secondary" type="button" style="min-height: 38px; padding: 8px 12px; font-size: 0.88rem;">🧹 Очистити текст</button>
@@ -324,6 +361,10 @@
     let rawFrameImage = null;
     let currentTopText = '';
     let currentBottomText = '';
+    let currentMode = 'hard';
+    let textPosition = 'both';
+    let fontScale = 1;
+    let lastSourceBadge = '';
     let isGenerating = false;
     const recentCaptions = [];
 
@@ -567,29 +608,48 @@
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(rawFrameImage, 0, 0, w, h);
 
+      const effectiveTop = textPosition === 'bottom' ? '' : topText;
+      const effectiveBottom = textPosition === 'top' ? '' : bottomText;
+
       const padX = Math.max(20, Math.round(w * 0.08));
       const maxWidth = Math.max(80, w - padX * 2);
       const edgeMargin = Math.max(16, Math.round(h * 0.035));
       const maxBlockHeight = Math.max(40, Math.round(h * 0.25));
-      const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.052));
+      const startFontSize = Math.max(14, Math.round(Math.min(w, h) * 0.052 * fontScale));
 
-      if (topText) {
-        const topFit = fitMemeLines(ctx, topText, maxWidth, maxBlockHeight, startFontSize);
+      if (effectiveTop) {
+        const topFit = fitMemeLines(ctx, effectiveTop, maxWidth, maxBlockHeight, startFontSize);
         drawTextBlock(topFit.lines, topFit.fontSize, topFit.lineHeight, edgeMargin, false, w, h);
       }
 
-      if (bottomText) {
-        const botFit = fitMemeLines(ctx, bottomText, maxWidth, maxBlockHeight, startFontSize);
+      if (effectiveBottom) {
+        const botFit = fitMemeLines(ctx, effectiveBottom, maxWidth, maxBlockHeight, startFontSize);
         drawTextBlock(botFit.lines, botFit.fontSize, botFit.lineHeight, edgeMargin, true, w, h);
       }
       ctx.restore();
+    }
+
+    function buildPromptThumbnailDataUrl() {
+      const maxSide = 512;
+      const srcW = rawFrameImage.width;
+      const srcH = rawFrameImage.height;
+      if (Math.max(srcW, srcH) <= maxSide) {
+        return rawFrameImage.toDataURL('image/jpeg', 0.8);
+      }
+      const scale = maxSide / Math.max(srcW, srcH);
+      const thumb = document.createElement('canvas');
+      thumb.width = Math.max(1, Math.round(srcW * scale));
+      thumb.height = Math.max(1, Math.round(srcH * scale));
+      const tCtx = thumb.getContext('2d');
+      tCtx.drawImage(rawFrameImage, 0, 0, thumb.width, thumb.height);
+      return thumb.toDataURL('image/jpeg', 0.8);
     }
 
     async function generateCaption() {
       if (!rawFrameImage || isGenerating) return;
       isGenerating = true;
 
-      const cleanDataUrl = rawFrameImage.toDataURL('image/jpeg', 0.85);
+      const promptDataUrl = buildPromptThumbnailDataUrl();
       statusEl.textContent = '🔥 Генерується мем...';
       captureBtn.disabled = true;
       pickPhotoBtn.disabled = true;
@@ -602,24 +662,28 @@
       try {
         let top = '';
         let bottom = '';
+        let source = 'deck';
         const maxAttempts = 3;
 
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           const res = await fetch('/api/suggest-text', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image_base64: cleanDataUrl })
+            body: JSON.stringify({ image_base64: promptDataUrl, mode: currentMode })
           });
           const data = await res.json();
           top = data.top || '';
           bottom = data.bottom || '';
+          source = data.source || 'deck';
           if (!isSeenCaption(top, bottom)) break;
         }
 
         currentTopText = top;
         currentBottomText = bottom;
+        lastSourceBadge = source === 'ai' ? '✨ AI' : '🎲 Колода';
         rememberCaption(currentTopText, currentBottomText);
       } catch (err) {
+        lastSourceBadge = '';
         statusEl.textContent = 'Помилка генерації підпису. Спробуй ще раз.';
         console.error(err);
       } finally {
@@ -627,7 +691,7 @@
         bottomTextInput.value = currentBottomText;
         renderMeme(currentTopText, currentBottomText);
         captionEditor.classList.remove('hidden');
-        statusEl.textContent = '';
+        statusEl.textContent = lastSourceBadge;
         captureBtn.disabled = false;
         pickPhotoBtn.disabled = false;
         rerollBtn.disabled = false;
@@ -637,6 +701,39 @@
         isGenerating = false;
       }
     }
+
+    document.querySelectorAll('#modeBar .pill-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        pulse(10);
+        currentMode = btn.dataset.mode;
+        document.querySelectorAll('#modeBar .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+        if (rawFrameImage && !canvas.classList.contains('hidden') && !isGenerating) {
+          await generateCaption();
+        }
+      });
+    });
+
+    document.querySelectorAll('#posBar .pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pulse(10);
+        textPosition = btn.dataset.pos;
+        document.querySelectorAll('#posBar .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+        renderMeme(currentTopText, currentBottomText);
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Зберегти';
+      });
+    });
+
+    document.querySelectorAll('#sizeBar .pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pulse(10);
+        fontScale = parseFloat(btn.dataset.size) || 1;
+        document.querySelectorAll('#sizeBar .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+        renderMeme(currentTopText, currentBottomText);
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Зберегти';
+      });
+    });
 
     captureBtn.addEventListener('click', async () => {
       if (!video.videoWidth || isGenerating) return;
