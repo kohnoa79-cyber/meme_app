@@ -23,6 +23,10 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 DB_NAME = "memes.db"
 GEMINI_EXECUTOR = ThreadPoolExecutor(max_workers=2)
 GEMINI_TIMEOUT_SEC = 5.0
+MAX_GEMINI_RETRIES = 2
+
+ALLOWED_CAPTION_RE = re.compile(r"^[А-Яа-яІіЇїЄєҐґ0-9\s,.\-–—!?…:;()«»'’\"]+$")
+LATIN_WORD_RE = re.compile(r"[A-Za-z]")
 
 MODE_PROMPTS = {
     "hard": (
@@ -166,6 +170,19 @@ def _merge_single_caption(top: str, bottom: str) -> str:
     return t or b
 
 
+def _is_clean_ukrainian_caption(text: str) -> bool:
+    if not text or len(text) < 4:
+        return False
+    if LATIN_WORD_RE.search(text):
+        return False
+    if not ALLOWED_CAPTION_RE.fullmatch(text):
+        return False
+    cyrillic_letters = re.findall(r"[А-Яа-яІіЇїЄєҐґ]", text)
+    if len(cyrillic_letters) < 3:
+        return False
+    return True
+
+
 def _remember_caption(top: str, bottom: str) -> None:
     combined = _merge_single_caption(top, bottom).upper()
     if combined and combined not in _recent_texts:
@@ -206,32 +223,44 @@ def _call_gemini_roast(image_base64: str, api_key: str, mode: str) -> tuple[str,
     img_bytes = _decode_base64_image(image_base64)
     image = Image.open(BytesIO(img_bytes))
     client = genai.Client(api_key=api_key)
-    avoid_list = "\n".join(f"- {item}" for item in _recent_texts[-15:])
     style_instruction = MODE_PROMPTS.get(mode, MODE_PROMPTS["hard"])
-    prompt = (
-        "Подивися на це фото людини та її вираз обличчя. "
-        f"{style_instruction} "
-        "Напиши ТІЛЬКИ ОДИН цілісний мемний підпис (6-12 слів) чистою, грамотною природною українською мовою "
-        "без орфографічних помилок, без друкарських помилок і без вставки англійських чи інших слів. "
-        "Не діли фразу на два окремі блоки. "
-        "НЕ ПОВТОРЮЙ і не перефразовуй ці вже використані підписи:\n"
-        f"{avoid_list}\n"
-        'Відповідай СТРОГО JSON: {"top": "...", "bottom": ""}'
-    )
-    resp = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=[image, prompt],
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.85,
-        ),
-    )
-    parsed = json.loads(resp.text)
-    single_text = _merge_single_caption(str(parsed.get("top", "")), str(parsed.get("bottom", "")))
-    combined = single_text.upper()
-    if single_text and combined not in _recent_texts:
-        _remember_caption(single_text, "")
-        return single_text, ""
+
+    for attempt in range(MAX_GEMINI_RETRIES):
+        avoid_list = "\n".join(f"- {item}" for item in _recent_texts[-15:])
+        strict_lang_note = (
+            " УВАГА: попередній варіант містив сторонні символи або латиницю. "
+            "Пиши ВИКЛЮЧНО українською кирилицею без жодної англійської літери чи дивного символу."
+            if attempt > 0
+            else ""
+        )
+        prompt = (
+            "Подивися на це фото людини та її вираз обличчя. "
+            f"{style_instruction} "
+            "Напиши ТІЛЬКИ ОДИН цілісний мемний підпис (6-12 слів) чистою, грамотною природною українською мовою "
+            "без орфографічних помилок, без друкарських помилок і без вставки англійських чи інших слів."
+            f"{strict_lang_note} "
+            "Не діли фразу на два окремі блоки. "
+            "НЕ ПОВТОРЮЙ і не перефразовуй ці вже використані підписи:\n"
+            f"{avoid_list}\n"
+            'Відповідай СТРОГО JSON: {"top": "...", "bottom": ""}'
+        )
+        resp = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=[image, prompt],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.85,
+            ),
+        )
+        parsed = json.loads(resp.text)
+        single_text = _merge_single_caption(str(parsed.get("top", "")), str(parsed.get("bottom", "")))
+        if not _is_clean_ukrainian_caption(single_text):
+            print(f"Gemini спроба {attempt + 1}: підпис відхилено фільтром мови/символів: {single_text!r}")
+            continue
+        combined = single_text.upper()
+        if combined not in _recent_texts:
+            _remember_caption(single_text, "")
+            return single_text, ""
     return None
 
 
@@ -245,7 +274,7 @@ def generate_roast_caption(image_base64: str, mode: str = "hard") -> tuple[str, 
             ai_result = future.result(timeout=GEMINI_TIMEOUT_SEC)
             if ai_result:
                 single_ai = _merge_single_caption(ai_result[0], ai_result[1])
-                if single_ai:
+                if single_ai and _is_clean_ukrainian_caption(single_ai):
                     return single_ai, "", "ai"
         except FutureTimeoutError:
             future.cancel()
