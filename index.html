@@ -266,8 +266,7 @@
     let currentStream = null;
     let facingMode = 'user';
     let rawFrameImage = null;
-    let currentTopText = '';
-    let currentBottomText = '';
+    let currentCaption = '';
     let currentMode = 'hard';
     let lastSourceBadge = '';
     let isGenerating = false;
@@ -279,18 +278,25 @@
       }
     }
 
-    function rememberCaption(top, bottom) {
-      const key = `${(top || '').trim().toUpperCase()}|${(bottom || '').trim().toUpperCase()}`;
-      if (!key || key === '|') return;
+    function normalizeSingleCaption(top, bottom) {
+      const a = (top || '').replace(/\s+/g, ' ').trim();
+      const b = (bottom || '').replace(/\s+/g, ' ').trim();
+      const combined = a && b && a.toUpperCase() !== b.toUpperCase() ? `${a} ${b}` : (a || b);
+      return combined.replace(/\s+/g, ' ').trim();
+    }
+
+    function rememberCaption(caption) {
+      const key = (caption || '').trim().toUpperCase();
+      if (!key) return;
       const idx = recentCaptions.indexOf(key);
       if (idx !== -1) recentCaptions.splice(idx, 1);
       recentCaptions.push(key);
       if (recentCaptions.length > 12) recentCaptions.shift();
     }
 
-    function isSeenCaption(top, bottom) {
-      const key = `${(top || '').trim().toUpperCase()}|${(bottom || '').trim().toUpperCase()}`;
-      return recentCaptions.includes(key);
+    function isSeenCaption(caption) {
+      const key = (caption || '').trim().toUpperCase();
+      return key ? recentCaptions.includes(key) : false;
     }
 
     function stopStream() {
@@ -475,7 +481,7 @@
       return { fontSize: minFontSize, lines, lineHeight: Math.round(minFontSize * 1.15) };
     }
 
-    function drawTextBlock(lines, fontSize, lineHeight, edgeMargin, fromBottom, w, h) {
+    function drawSingleCaptionBlock(lines, fontSize, lineHeight, edgeMargin, w, h) {
       if (!lines.length) return;
       ctx.save();
       ctx.filter = 'none';
@@ -490,9 +496,7 @@
       ctx.miterLimit = 2;
 
       const blockHeight = lines.length * lineHeight;
-      const topEdge = fromBottom
-        ? Math.max(edgeMargin, h - edgeMargin - blockHeight)
-        : Math.min(Math.max(edgeMargin, 0), Math.max(0, h - edgeMargin - blockHeight));
+      const topEdge = Math.max(edgeMargin, h - edgeMargin - blockHeight);
 
       lines.forEach((line, idx) => {
         const y = topEdge + idx * lineHeight;
@@ -502,7 +506,7 @@
       ctx.restore();
     }
 
-    function renderMeme(topText, bottomText) {
+    function renderMeme(captionText) {
       if (!rawFrameImage) return;
       const w = canvas.width;
       const h = canvas.height;
@@ -513,20 +517,14 @@
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(rawFrameImage, 0, 0, w, h);
 
-      const padX = Math.max(20, Math.round(w * 0.08));
-      const maxWidth = Math.max(80, w - padX * 2);
-      const edgeMargin = Math.max(16, Math.round(h * 0.035));
-      const maxBlockHeight = Math.max(40, Math.round(h * 0.25));
-      const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.052));
-
-      if (topText) {
-        const topFit = fitMemeLines(ctx, topText, maxWidth, maxBlockHeight, startFontSize);
-        drawTextBlock(topFit.lines, topFit.fontSize, topFit.lineHeight, edgeMargin, false, w, h);
-      }
-
-      if (bottomText) {
-        const botFit = fitMemeLines(ctx, bottomText, maxWidth, maxBlockHeight, startFontSize);
-        drawTextBlock(botFit.lines, botFit.fontSize, botFit.lineHeight, edgeMargin, true, w, h);
+      if (captionText) {
+        const padX = Math.max(20, Math.round(w * 0.08));
+        const maxWidth = Math.max(80, w - padX * 2);
+        const edgeMargin = Math.max(16, Math.round(h * 0.035));
+        const maxBlockHeight = Math.max(48, Math.round(h * 0.28));
+        const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.052));
+        const fit = fitMemeLines(ctx, captionText, maxWidth, maxBlockHeight, startFontSize);
+        drawSingleCaptionBlock(fit.lines, fit.fontSize, fit.lineHeight, edgeMargin, w, h);
       }
       ctx.restore();
     }
@@ -559,11 +557,10 @@
       retakeBtn.disabled = true;
       saveBtn.disabled = true;
 
-      renderMeme('', '');
+      renderMeme('');
 
       try {
-        let top = '';
-        let bottom = '';
+        let caption = '';
         let source = 'deck';
         const maxAttempts = 3;
 
@@ -574,22 +571,20 @@
             body: JSON.stringify({ image_base64: promptDataUrl, mode: currentMode })
           });
           const data = await res.json();
-          top = data.top || '';
-          bottom = data.bottom || '';
+          caption = normalizeSingleCaption(data.top, data.bottom);
           source = data.source || 'deck';
-          if (!isSeenCaption(top, bottom)) break;
+          if (!isSeenCaption(caption)) break;
         }
 
-        currentTopText = top;
-        currentBottomText = bottom;
+        currentCaption = caption;
         lastSourceBadge = source === 'ai' ? '✨ AI' : '🎲 Колода';
-        rememberCaption(currentTopText, currentBottomText);
+        rememberCaption(currentCaption);
       } catch (err) {
         lastSourceBadge = '';
         statusEl.textContent = 'Помилка генерації підпису. Спробуй ще раз.';
         console.error(err);
       } finally {
-        renderMeme(currentTopText, currentBottomText);
+        renderMeme(currentCaption);
         statusEl.textContent = lastSourceBadge;
         captureBtn.disabled = false;
         pickPhotoBtn.disabled = false;
