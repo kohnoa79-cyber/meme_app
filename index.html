@@ -171,54 +171,11 @@
       text-align: center;
       word-break: break-word;
     }
-    .gallery-section {
-      width: 100%;
-      max-width: 820px;
-      margin-top: 24px;
-    }
-    .gallery-section h2 {
-      font-size: 1.2rem;
-      margin: 0 0 12px;
-      text-align: center;
-    }
-    .gallery {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
     @media (min-width: 600px) {
-      .gallery {
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 14px;
-      }
       .card {
         padding: 16px;
         gap: 14px;
       }
-    }
-    .meme-item {
-      background: #1e1e1e;
-      border-radius: 12px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-    }
-    .meme-item img {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-    .meme-actions {
-      display: flex;
-      gap: 6px;
-      padding: 8px;
-      margin-top: auto;
-    }
-    .meme-actions button {
-      padding: 8px 8px;
-      min-height: 38px;
-      font-size: 0.85rem;
     }
   </style>
 </head>
@@ -258,11 +215,6 @@
       <button id="saveBtn" class="btn-success" type="button">💾 Зберегти</button>
       <button id="downloadBtn" class="btn-primary" type="button">📤 Надіслати</button>
     </div>
-  </div>
-
-  <div class="gallery-section">
-    <h2>🔥 Збережені меми</h2>
-    <div id="gallery" class="gallery"></div>
   </div>
 
   <script>
@@ -310,7 +262,6 @@
     const retakeBtn = document.getElementById('retakeBtn');
     const saveBtn = document.getElementById('saveBtn');
     const downloadBtn = document.getElementById('downloadBtn');
-    const galleryEl = document.getElementById('gallery');
 
     let currentStream = null;
     let facingMode = 'user';
@@ -749,42 +700,7 @@
       startCamera();
     });
 
-    saveBtn.addEventListener('click', async () => {
-      const finalDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-      saveBtn.disabled = true;
-      saveBtn.textContent = '⏳ Зберігаю...';
-
-      try {
-        await fetch('/api/memes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            image_base64: finalDataUrl,
-            top_text: currentTopText,
-            bottom_text: currentBottomText
-          })
-        });
-        saveBtn.textContent = '✅ Збережено';
-        saveBtn.disabled = true;
-        pulse(20);
-        loadGallery();
-      } catch (err) {
-        saveBtn.disabled = false;
-        saveBtn.textContent = '💾 Зберегти';
-        statusEl.textContent = 'Не вдалося зберегти мем.';
-      }
-    });
-
-    async function shareOrDownloadBlob(blob, filename) {
-      const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
-      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-        try {
-          await navigator.share({ files: [file], title: 'Мемогенератор' });
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
-      }
+    function triggerDownloadBlob(blob, filename) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.download = filename;
@@ -795,59 +711,37 @@
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
 
+    saveBtn.addEventListener('click', () => {
+      const filename = `meme_${Date.now()}.jpg`;
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        triggerDownloadBlob(blob, filename);
+        saveBtn.textContent = '✅ Збережено';
+        pulse(20);
+        setTimeout(() => {
+          saveBtn.textContent = '💾 Зберегти';
+        }, 1500);
+      }, 'image/jpeg', 0.92);
+    });
+
     downloadBtn.addEventListener('click', () => {
       const filename = `meme_${Date.now()}.jpg`;
       canvas.toBlob(async (blob) => {
         if (!blob) return;
-        await shareOrDownloadBlob(blob, filename);
+        const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          try {
+            await navigator.share({ files: [file], title: 'Мемогенератор' });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        triggerDownloadBlob(blob, filename);
       }, 'image/jpeg', 0.92);
     });
 
-    async function loadGallery() {
-      try {
-        const res = await fetch('/api/memes');
-        const memes = await res.json();
-        galleryEl.innerHTML = '';
-
-        memes.forEach(m => {
-          const item = document.createElement('div');
-          item.className = 'meme-item';
-          item.innerHTML = `
-            <img src="${m.image_url}" alt="Мем" loading="lazy" />
-            <div class="meme-actions">
-              <button class="btn-secondary" type="button" onclick="downloadSaved('${m.image_url}', ${m.id})">📤</button>
-              <button class="btn-primary" type="button" onclick="deleteMeme(${m.id})">🗑️</button>
-            </div>
-          `;
-          galleryEl.appendChild(item);
-        });
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    window.downloadSaved = async (url, id) => {
-      const filename = `meme_${id}.jpg`;
-      try {
-        const resp = await fetch(url);
-        const blob = await resp.blob();
-        await shareOrDownloadBlob(blob, filename);
-      } catch (err) {
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
-      }
-    };
-
-    window.deleteMeme = async (id) => {
-      await fetch(`/api/memes/${id}`, { method: 'DELETE' });
-      loadGallery();
-    };
-
     startCamera();
-    loadGallery();
   </script>
 </body>
 </html>
-
