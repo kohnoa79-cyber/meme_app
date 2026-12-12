@@ -3,792 +3,465 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Мемогенератор</title>
-
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/png" href="/icon.png" />
-  <link rel="apple-touch-icon" href="/icon.png" />
-  <meta name="theme-color" content="#0f1014" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Мемогенератор" />
-
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.png" />
+  <title>Мемогенератор</title>
   <style>
+    :root {
+      --bg: #09090b;
+      --panel: #141418;
+      --panel-2: #1e1e24;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #ef4444;
+      --accent-2: #dc2626;
+    }
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
+
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100dvh;
-      background: #0f1014;
-      color: #f5f5f5;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overscroll-behavior: none;
     }
-    body {
-      padding:
-        max(10px, env(safe-area-inset-top))
-        max(12px, env(safe-area-inset-right))
-        max(14px, env(safe-area-inset-bottom))
-        max(12px, env(safe-area-inset-left));
+
+    .app {
       display: flex;
       flex-direction: column;
-      align-items: center;
-    }
-    .app-shell {
+      justify-content: space-between;
       width: 100%;
-      max-width: 480px;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      height: 100dvh;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)) 12px;
+      gap: 8px;
     }
-    .top-bar {
+
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       flex-shrink: 0;
     }
-    .brand {
+
+    .title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .modes {
       display: flex;
       align-items: center;
-      gap: 8px;
-      min-width: 0;
+      gap: 4px;
+      background: var(--panel);
+      padding: 3px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
     }
-    .brand img {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      flex-shrink: 0;
-    }
-    h1 {
-      margin: 0;
-      font-size: 1.12rem;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-    .pill-row {
-      width: 100%;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-      background: #181a20;
-      padding: 4px;
-      border-radius: 14px;
-      border: 1px solid #262a34;
-      flex-shrink: 0;
-    }
-    .pill-btn {
-      min-height: 38px;
-      padding: 6px 6px;
-      border-radius: 10px;
-      font-size: 0.8rem;
-      font-weight: 700;
+
+    .mode-btn {
+      border: 0;
       background: transparent;
-      color: #aeb5c4;
-      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 9px;
+      cursor: pointer;
       white-space: nowrap;
     }
-    .pill-btn.active {
-      background: #ff4757;
-      color: #fff;
-      box-shadow: 0 2px 10px rgba(255, 71, 87, 0.35);
+
+    .mode-btn.active {
+      background: var(--panel-2);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     }
+
     .stage {
       position: relative;
-      width: 100%;
       flex: 1 1 auto;
       min-height: 0;
-      background: #000;
+      width: 100%;
+      background: var(--panel);
+      border: 1px solid var(--border);
       border-radius: 18px;
-      border: 1px solid #232630;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
     }
-    video, canvas {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
+
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
       display: block;
     }
-    video.mirror {
-      transform: scaleX(-1);
-    }
-    .hidden {
-      display: none !important;
-    }
-    .status-badge {
-      position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 3;
-      max-width: calc(100% - 24px);
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(15, 16, 20, 0.82);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: #ffa502;
+
+    .empty-hint {
       text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      pointer-events: none;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 0 20px;
+      line-height: 1.4;
     }
-    .status-badge:empty {
-      display: none;
-    }
-    .dock {
-      width: 100%;
+
+    .controls {
       display: flex;
       flex-direction: column;
       gap: 8px;
       flex-shrink: 0;
     }
-    .row-2 {
+
+    .row {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
-      width: 100%;
     }
+
     .row-3 {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: auto 1fr auto;
       gap: 8px;
-      width: 100%;
+      align-items: center;
     }
-    button {
-      border: none;
-      border-radius: 14px;
-      padding: 10px 12px;
-      min-height: 48px;
-      font-size: 0.92rem;
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 13px;
       font-weight: 700;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 14px;
       cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      transition: transform 0.08s ease, opacity 0.2s ease;
-      width: 100%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
+      white-space: nowrap;
     }
-    button:active:not(:disabled) {
-      transform: scale(0.97);
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
     }
-    button:disabled {
-      opacity: 0.5;
+
+    .btn:disabled {
+      opacity: 0.4;
       cursor: not-allowed;
     }
-    .btn-hero {
-      min-height: 54px;
-      font-size: 1.02rem;
-      font-weight: 800;
-      border-radius: 16px;
-    }
-    .btn-compact {
-      min-height: 46px;
-      padding: 8px 6px;
-      font-size: 0.84rem;
-    }
+
     .btn-primary {
-      background: #ff4757;
+      background: var(--accent);
+      border-color: var(--accent);
       color: #fff;
-      box-shadow: 0 4px 16px rgba(255, 71, 87, 0.32);
     }
-    .btn-secondary {
-      background: #232732;
-      color: #f5f5f5;
-      border: 1px solid #303645;
+
+    .btn-primary:active:not(:disabled) {
+      background: var(--accent-2);
     }
-    .btn-accent {
-      background: #ffa502;
-      color: #121212;
+
+    .btn-icon {
+      width: 44px;
+      padding: 0;
+      font-size: 16px;
     }
-    .btn-success {
-      background: #2ed573;
-      color: #0d1610;
-      box-shadow: 0 4px 16px rgba(46, 213, 115, 0.28);
+
+    .status {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      min-height: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    input[type="file"] {
+      display: none;
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <div class="top-bar">
-      <div class="brand">
-        <img src="/icon.png" alt="Мемогенератор" />
-        <h1>Мемогенератор</h1>
+  <div class="app">
+    <div class="topbar">
+      <div class="title">Мемогенератор</div>
+      <div class="modes" role="group" aria-label="Режим підпису">
+        <button type="button" class="mode-btn active" data-mode="hard">🔥 Розйоб</button>
+        <button type="button" class="mode-btn" data-mode="face">👀 Обличчя</button>
+        <button type="button" class="mode-btn" data-mode="absurd">🤪 Абсурд</button>
       </div>
-    </div>
-
-    <div id="modeBar" class="pill-row" aria-label="Режим підпису">
-      <button type="button" class="pill-btn active" data-mode="hard">💀 18+ Жорстко</button>
-      <button type="button" class="pill-btn" data-mode="face">🎯 По обличчю</button>
-      <button type="button" class="pill-btn" data-mode="absurd">🤡 Абсурд</button>
     </div>
 
     <div class="stage">
-      <div id="status" class="status-badge"></div>
-      <video id="video" class="mirror" autoplay playsinline muted></video>
-      <canvas id="canvas" class="hidden"></canvas>
+      <div id="emptyHint" class="empty-hint">Зроби кадр камерою або обери фото з галереї</div>
+      <canvas id="memeCanvas"></canvas>
     </div>
 
-    <input id="galleryInput" type="file" accept="image/*" class="hidden" />
-
-    <div id="cameraControls" class="dock">
-      <div class="row-2">
-        <button id="switchCamBtn" class="btn-secondary" type="button">🔄 Камера</button>
-        <button id="pickPhotoBtn" class="btn-secondary" type="button">🖼️ Галерея</button>
+    <div class="controls">
+      <div class="row">
+        <button type="button" class="btn" id="cameraBtn">📷 Камера</button>
+        <button type="button" class="btn" id="galleryBtn">🖼️ Галерея</button>
       </div>
-      <button id="captureBtn" class="btn-primary btn-hero" type="button">📸 Зробити мем</button>
-    </div>
 
-    <div id="resultControls" class="dock hidden">
       <div class="row-3">
-        <button id="rerollBtn" class="btn-accent btn-compact" type="button">🎲 Інший</button>
-        <button id="retakeBtn" class="btn-secondary btn-compact" type="button">↩️ Назад</button>
-        <button id="downloadBtn" class="btn-secondary btn-compact" type="button">📤 Надіслати</button>
+        <button type="button" class="btn btn-icon" id="undoBtn" title="Попередній підпис" disabled>↩</button>
+        <button type="button" class="btn btn-primary" id="rerollBtn" disabled>⚡ Новий підпис</button>
+        <button type="button" class="btn btn-icon" id="shareBtn" title="Поділитися" disabled>📤</button>
       </div>
-      <button id="saveBtn" class="btn-success btn-hero" type="button">💾 Зберегти в галерею</button>
+
+      <button type="button" class="btn" id="saveBtn" disabled>💾 Зберегти на пристрій</button>
+      <div class="status" id="statusText"></div>
     </div>
+
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" />
+    <input type="file" id="galleryInput" accept="image/*" />
   </div>
 
   <script>
-    if ('serviceWorker' in navigator) {
-      let reloadedOnUpdate = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!reloadedOnUpdate) {
-          reloadedOnUpdate = true;
-          window.location.reload();
-        }
-      });
+    const canvas = document.getElementById("memeCanvas");
+    const ctx = canvas.getContext("2d");
+    const emptyHint = document.getElementById("emptyHint");
+    const statusText = document.getElementById("statusText");
 
-      window.addEventListener('load', async () => {
-        try {
-          const reg = await navigator.serviceWorker.register('/sw.js');
-          await reg.update();
-          if (reg.waiting) {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
-        } catch (err) {
-          console.error(err);
-        }
-      });
-    }
+    const cameraInput = document.getElementById("cameraInput");
+    const galleryInput = document.getElementById("galleryInput");
+    const cameraBtn = document.getElementById("cameraBtn");
+    const galleryBtn = document.getElementById("galleryBtn");
+    const rerollBtn = document.getElementById("rerollBtn");
+    const undoBtn = document.getElementById("undoBtn");
+    const saveBtn = document.getElementById("saveBtn");
+    const shareBtn = document.getElementById("shareBtn");
+    const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 
-    self?.addEventListener?.('message', (event) => {
-      if (event.data && event.data.type === 'SKIP_WAITING' && self.skipWaiting) {
-        self.skipWaiting();
-      }
-    });
-
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-    const statusEl = document.getElementById('status');
-
-    const cameraControls = document.getElementById('cameraControls');
-    const resultControls = document.getElementById('resultControls');
-
-    const switchCamBtn = document.getElementById('switchCamBtn');
-    const pickPhotoBtn = document.getElementById('pickPhotoBtn');
-    const galleryInput = document.getElementById('galleryInput');
-    const captureBtn = document.getElementById('captureBtn');
-    const rerollBtn = document.getElementById('rerollBtn');
-    const retakeBtn = document.getElementById('retakeBtn');
-    const saveBtn = document.getElementById('saveBtn');
-    const downloadBtn = document.getElementById('downloadBtn');
-
-    let currentStream = null;
-    let facingMode = 'user';
-    let rawFrameImage = null;
-    let currentCaption = '';
-    let currentMode = 'hard';
-    let lastSourceBadge = '';
+    let currentImage = null;
+    let currentMode = "hard";
+    let captionHistory = [];
+    let historyIndex = -1;
     let isGenerating = false;
-    const recentCaptions = [];
 
-    function pulse(ms = 15) {
-      if (navigator && typeof navigator.vibrate === 'function') {
-        try { navigator.vibrate(ms); } catch (_) {}
-      }
+    function setStatus(msg) {
+      statusText.textContent = msg || "";
     }
 
-    function normalizeSingleCaption(top, bottom) {
-      const a = (top || '').replace(/\s+/g, ' ').trim();
-      const b = (bottom || '').replace(/\s+/g, ' ').trim();
-      const combined = a && b && a.toUpperCase() !== b.toUpperCase() ? `${a} ${b}` : (a || b);
-      return combined.replace(/\s+/g, ' ').trim();
+    function getCurrentCaption() {
+      if (historyIndex < 0 || historyIndex >= captionHistory.length) return "";
+      return captionHistory[historyIndex] || "";
     }
 
-    function rememberCaption(caption) {
-      const key = (caption || '').trim().toUpperCase();
-      if (!key) return;
-      const idx = recentCaptions.indexOf(key);
-      if (idx !== -1) recentCaptions.splice(idx, 1);
-      recentCaptions.push(key);
-      if (recentCaptions.length > 12) recentCaptions.shift();
+    function updateButtons() {
+      const hasImg = Boolean(currentImage);
+      rerollBtn.disabled = !hasImg || isGenerating;
+      undoBtn.disabled = !hasImg || isGenerating || historyIndex <= 0;
+      saveBtn.disabled = !hasImg || isGenerating || !getCurrentCaption();
+      shareBtn.disabled = !hasImg || isGenerating || !getCurrentCaption();
     }
 
-    function isSeenCaption(caption) {
-      const key = (caption || '').trim().toUpperCase();
-      return key ? recentCaptions.includes(key) : false;
-    }
-
-    function stopStream() {
-      if (currentStream) {
-        currentStream.getTracks().forEach(track => track.stop());
-        currentStream = null;
-      }
-    }
-
-    async function applyDefaultZoom(stream) {
-      const [track] = stream.getVideoTracks();
-      if (!track || typeof track.getCapabilities !== 'function' || typeof track.applyConstraints !== 'function') {
-        return;
-      }
-      try {
-        const caps = track.getCapabilities();
-        if (caps && typeof caps.zoom === 'object' && caps.zoom.min != null && caps.zoom.max != null) {
-          const targetZoom = Math.min(Math.max(1, caps.zoom.min), caps.zoom.max);
-          await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
-        }
-      } catch (err) {
-        console.warn('Zoom constraint skipped:', err);
-      }
-    }
-
-    async function pickBackCameraDeviceId() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-        return null;
-      }
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const videoInputs = devices.filter(d => d.kind === 'videoinput');
-        if (!videoInputs.length) return null;
-
-        const isUltraWide = (label) => /ultra|0\.5|0\.6|wide angle|ширококут/i.test(label);
-        const isFront = (label) => /front|user|передня|фронт/i.test(label);
-        const isMainBack = (label) => /back|rear|main|основн|задня|1x/i.test(label) || (!isFront(label) && !isUltraWide(label));
-
-        const backNonUltra = videoInputs.filter(d => !isFront(d.label) && !isUltraWide(d.label));
-        const preferred = backNonUltra.find(d => isMainBack(d.label)) || backNonUltra[0];
-        return preferred ? preferred.deviceId : null;
-      } catch (err) {
-        console.warn('enumerateDevices failed:', err);
-        return null;
-      }
-    }
-
-    async function startCamera() {
-      stopStream();
-      statusEl.textContent = '';
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = 'Камера недоступна або потрібен HTTPS';
-        return;
-      }
-
-      const backDeviceId = facingMode === 'environment' ? await pickBackCameraDeviceId() : null;
-
-      const constraintsList = [];
-      if (facingMode === 'environment' && backDeviceId) {
-        constraintsList.push({
-          video: {
-            deviceId: { exact: backDeviceId },
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
-          audio: false
-        });
-      }
-
-      constraintsList.push(
-        {
-          video: {
-            facingMode: facingMode === 'environment' ? { ideal: 'environment' } : { ideal: 'user' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
-          audio: false
-        },
-        {
-          video: { facingMode: facingMode },
-          audio: false
-        },
-        {
-          video: true,
-          audio: false
-        }
-      );
-
-      for (const constraints of constraintsList) {
-        try {
-          currentStream = await navigator.mediaDevices.getUserMedia(constraints);
-          await applyDefaultZoom(currentStream);
-          video.srcObject = currentStream;
-          await video.play().catch(() => {});
-          if (facingMode === 'user') {
-            video.classList.add('mirror');
-          } else {
-            video.classList.remove('mirror');
-          }
-          return;
-        } catch (err) {
-          console.warn('Camera constraint fallback:', err);
-        }
-      }
-
-      statusEl.textContent = 'Немає доступу до камери';
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        stopStream();
-      } else if (!canvas || canvas.classList.contains('hidden')) {
-        startCamera();
-      }
-    });
-
-    switchCamBtn.addEventListener('click', () => {
-      pulse(10);
-      facingMode = facingMode === 'user' ? 'environment' : 'user';
-      startCamera();
-    });
-
-    function breakLongWord(context, word, maxWidth) {
-      if (context.measureText(word).width <= maxWidth) return [word];
-      const parts = [];
-      let chunk = '';
-      for (const ch of word) {
-        const next = chunk + ch;
-        if (context.measureText(next).width > maxWidth && chunk) {
-          parts.push(chunk);
-          chunk = ch;
-        } else {
-          chunk = next;
-        }
-      }
-      if (chunk) parts.push(chunk);
-      return parts;
-    }
-
-    function wrapText(context, text, maxWidth) {
-      const rawWords = text.trim().split(/\s+/).filter(Boolean);
-      const words = [];
-      for (const rw of rawWords) {
-        words.push(...breakLongWord(context, rw, maxWidth));
-      }
-
+    function wrapCaptionLines(text, maxWidth, fontSize) {
+      ctx.font = `900 ${fontSize}px Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif`;
+      const words = text.toUpperCase().split(/\s+/).filter(Boolean);
       const lines = [];
-      let line = '';
-      for (let i = 0; i < words.length; i++) {
-        const testLine = line ? line + ' ' + words[i] : words[i];
-        if (context.measureText(testLine).width > maxWidth && line) {
-          lines.push(line);
-          line = words[i];
+      let line = "";
+
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (ctx.measureText(candidate).width <= maxWidth) {
+          line = candidate;
         } else {
-          line = testLine;
+          if (line) lines.push(line);
+          line = word;
         }
       }
       if (line) lines.push(line);
       return lines;
     }
 
-    function fitMemeLines(context, text, maxWidth, maxBlockHeight, startFontSize) {
-      if (!text) return { fontSize: startFontSize, lines: [], lineHeight: Math.round(startFontSize * 1.15) };
-      let fontSize = startFontSize;
-      const minFontSize = 12;
+    function renderMeme() {
+      if (!currentImage) return;
+      const maxDim = 1280;
+      const scale = Math.min(1, maxDim / Math.max(currentImage.width, currentImage.height));
+      canvas.width = Math.max(1, Math.round(currentImage.width * scale));
+      canvas.height = Math.max(1, Math.round(currentImage.height * scale));
 
-      while (fontSize >= minFontSize) {
-        context.font = `700 ${fontSize}px "Arial Black", Impact, "Segoe UI", sans-serif`;
-        const lines = wrapText(context, text.toUpperCase(), maxWidth);
-        const lineHeight = Math.round(fontSize * 1.15);
-        const totalHeight = lines.length * lineHeight;
-        const widestLine = lines.reduce((m, l) => Math.max(m, context.measureText(l).width), 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
 
-        if (totalHeight <= maxBlockHeight && widestLine <= maxWidth) {
-          return { fontSize, lines, lineHeight };
-        }
+      const caption = getCurrentCaption();
+      if (!caption) return;
+
+      const paddingX = Math.round(canvas.width * 0.06);
+      const maxWidth = canvas.width - paddingX * 2;
+      let fontSize = Math.max(24, Math.round(canvas.width * 0.062));
+      let lines = wrapCaptionLines(caption, maxWidth, fontSize);
+
+      while (lines.length > 4 && fontSize > 18) {
         fontSize -= 2;
+        lines = wrapCaptionLines(caption, maxWidth, fontSize);
       }
 
-      context.font = `700 ${minFontSize}px "Arial Black", Impact, "Segoe UI", sans-serif`;
-      const lines = wrapText(context, text.toUpperCase(), maxWidth);
-      return { fontSize: minFontSize, lines, lineHeight: Math.round(minFontSize * 1.15) };
-    }
+      const lineHeight = Math.round(fontSize * 1.16);
+      const totalHeight = lines.length * lineHeight;
+      const bottomMargin = Math.max(20, Math.round(canvas.height * 0.05));
+      const startY = canvas.height - bottomMargin - totalHeight + lineHeight * 0.8;
 
-    function drawSingleCaptionBlock(lines, fontSize, lineHeight, edgeMargin, w, h) {
-      if (!lines.length) return;
-      ctx.save();
-      ctx.filter = 'none';
-      ctx.globalAlpha = 1;
-      ctx.font = `700 ${fontSize}px "Arial Black", Impact, "Segoe UI", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.1));
-      ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
-
-      const blockHeight = lines.length * lineHeight;
-      const topEdge = Math.max(edgeMargin, h - edgeMargin - blockHeight);
+      ctx.font = `900 ${fontSize}px Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.14));
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.92)";
+      ctx.fillStyle = "#ffffff";
 
       lines.forEach((line, idx) => {
-        const y = topEdge + idx * lineHeight;
-        ctx.strokeText(line, w / 2, y);
-        ctx.fillText(line, w / 2, y);
+        const y = startY + idx * lineHeight;
+        const x = canvas.width / 2;
+        ctx.strokeText(line, x, y);
+        ctx.fillText(line, x, y);
       });
-      ctx.restore();
     }
 
-    function renderMeme(captionText) {
-      if (!rawFrameImage) return;
-      const w = canvas.width;
-      const h = canvas.height;
-
-      ctx.save();
-      ctx.filter = 'none';
-      ctx.globalAlpha = 1;
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(rawFrameImage, 0, 0, w, h);
-
-      if (captionText) {
-        const padX = Math.max(20, Math.round(w * 0.08));
-        const maxWidth = Math.max(80, w - padX * 2);
-        const edgeMargin = Math.max(16, Math.round(h * 0.035));
-        const maxBlockHeight = Math.max(48, Math.round(h * 0.28));
-        const startFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.052));
-        const fit = fitMemeLines(ctx, captionText, maxWidth, maxBlockHeight, startFontSize);
-        drawSingleCaptionBlock(fit.lines, fit.fontSize, fit.lineHeight, edgeMargin, w, h);
-      }
-      ctx.restore();
+    function getImageDataUrl() {
+      return canvas.toDataURL("image/jpeg", 0.9);
     }
 
-    function buildPromptThumbnailDataUrl() {
-      const maxSide = 512;
-      const srcW = rawFrameImage.width;
-      const srcH = rawFrameImage.height;
-      if (Math.max(srcW, srcH) <= maxSide) {
-        return rawFrameImage.toDataURL('image/jpeg', 0.8);
-      }
-      const scale = maxSide / Math.max(srcW, srcH);
-      const thumb = document.createElement('canvas');
-      thumb.width = Math.max(1, Math.round(srcW * scale));
-      thumb.height = Math.max(1, Math.round(srcH * scale));
-      const tCtx = thumb.getContext('2d');
-      tCtx.drawImage(rawFrameImage, 0, 0, thumb.width, thumb.height);
-      return thumb.toDataURL('image/jpeg', 0.8);
-    }
-
-    async function generateCaption() {
-      if (!rawFrameImage || isGenerating) return;
+    async function requestCaption() {
+      if (!currentImage || isGenerating) return;
       isGenerating = true;
-
-      const promptDataUrl = buildPromptThumbnailDataUrl();
-      statusEl.textContent = '🔥 Генерується мем...';
-      captureBtn.disabled = true;
-      pickPhotoBtn.disabled = true;
-      rerollBtn.disabled = true;
-      retakeBtn.disabled = true;
-      saveBtn.disabled = true;
-
-      renderMeme('');
+      updateButtons();
+      setStatus("Генерую жорсткий підпис...");
 
       try {
-        let caption = '';
-        let source = 'deck';
-        const maxAttempts = 3;
-
-        for (let attempt = 0; attempt < maxAttempts; attempt++) {
-          const res = await fetch('/api/suggest-text', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image_base64: promptDataUrl, mode: currentMode })
-          });
-          const data = await res.json();
-          caption = normalizeSingleCaption(data.top, data.bottom);
-          source = data.source || 'deck';
-          if (!isSeenCaption(caption)) break;
+        const res = await fetch("/api/suggest-text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            image_base64: getImageDataUrl(),
+            mode: currentMode,
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const text = (data.top || data.bottom || "").trim();
+        if (text) {
+          captionHistory = captionHistory.slice(0, historyIndex + 1);
+          captionHistory.push(text);
+          historyIndex = captionHistory.length - 1;
+          renderMeme();
+          setStatus(data.source === "ai" ? "Згенеровано ШІ" : "Підпис з колоди");
+        } else {
+          setStatus("Не вдалося отримати підпис");
         }
-
-        currentCaption = caption;
-        lastSourceBadge = source === 'ai' ? '✨ AI' : '🎲 Колода';
-        rememberCaption(currentCaption);
       } catch (err) {
-        lastSourceBadge = '';
-        statusEl.textContent = 'Помилка генерації. Спробуй ще раз';
-        console.error(err);
+        setStatus("Помилка генерації підпису");
       } finally {
-        renderMeme(currentCaption);
-        statusEl.textContent = lastSourceBadge;
-        captureBtn.disabled = false;
-        pickPhotoBtn.disabled = false;
-        rerollBtn.disabled = false;
-        retakeBtn.disabled = false;
-        saveBtn.disabled = false;
-        saveBtn.textContent = '💾 Зберегти в галерею';
         isGenerating = false;
+        updateButtons();
       }
     }
 
-    document.querySelectorAll('#modeBar .pill-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        pulse(10);
-        currentMode = btn.dataset.mode;
-        document.querySelectorAll('#modeBar .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
-        if (rawFrameImage && !canvas.classList.contains('hidden') && !isGenerating) {
-          await generateCaption();
-        }
-      });
-    });
-
-    captureBtn.addEventListener('click', async () => {
-      if (!video.videoWidth || isGenerating) return;
-      pulse(18);
-
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-      canvas.width = w;
-      canvas.height = h;
-
-      const offscreen = document.createElement('canvas');
-      offscreen.width = w;
-      offscreen.height = h;
-      const offCtx = offscreen.getContext('2d');
-
-      if (facingMode === 'user') {
-        offCtx.translate(w, 0);
-        offCtx.scale(-1, 1);
-      }
-      offCtx.drawImage(video, 0, 0, w, h);
-      rawFrameImage = offscreen;
-
-      video.classList.add('hidden');
-      canvas.classList.remove('hidden');
-      cameraControls.classList.add('hidden');
-      resultControls.classList.remove('hidden');
-
-      await generateCaption();
-    });
-
-    rerollBtn.addEventListener('click', async () => {
-      pulse(12);
-      await generateCaption();
-    });
-
-    pickPhotoBtn.addEventListener('click', () => {
-      if (!isGenerating) galleryInput.click();
-    });
-
-    galleryInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      galleryInput.value = '';
-      if (!file || isGenerating) return;
-
+    function loadFile(file) {
+      if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
-        img.onload = async () => {
-          const maxSide = 1280;
-          let w = img.naturalWidth || img.width;
-          let h = img.naturalHeight || img.height;
-          if (w > maxSide || h > maxSide) {
-            const scale = Math.min(maxSide / w, maxSide / h);
-            w = Math.round(w * scale);
-            h = Math.round(h * scale);
-          }
-
-          canvas.width = w;
-          canvas.height = h;
-
-          const offscreen = document.createElement('canvas');
-          offscreen.width = w;
-          offscreen.height = h;
-          const offCtx = offscreen.getContext('2d');
-          offCtx.drawImage(img, 0, 0, w, h);
-          rawFrameImage = offscreen;
-
-          stopStream();
-          video.classList.add('hidden');
-          canvas.classList.remove('hidden');
-          cameraControls.classList.add('hidden');
-          resultControls.classList.remove('hidden');
-
-          await generateCaption();
+        img.onload = () => {
+          currentImage = img;
+          captionHistory = [];
+          historyIndex = -1;
+          emptyHint.style.display = "none";
+          renderMeme();
+          updateButtons();
+          requestCaption();
         };
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
-    });
-
-    retakeBtn.addEventListener('click', () => {
-      pulse(10);
-      canvas.classList.add('hidden');
-      video.classList.remove('hidden');
-      resultControls.classList.add('hidden');
-      cameraControls.classList.remove('hidden');
-      statusEl.textContent = '';
-      startCamera();
-    });
-
-    function triggerDownloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.download = filename;
-      link.href = url;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
 
-    saveBtn.addEventListener('click', () => {
-      const filename = `meme_${Date.now()}.jpg`;
+    modeButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.dataset.mode;
+        if (!nextMode || nextMode === currentMode) return;
+        currentMode = nextMode;
+        modeButtons.forEach((b) => b.classList.toggle("active", b === btn));
+        if (currentImage) {
+          requestCaption();
+        }
+      });
+    });
+
+    cameraBtn.addEventListener("click", () => cameraInput.click());
+    galleryBtn.addEventListener("click", () => galleryInput.click());
+    cameraInput.addEventListener("change", (e) => loadFile(e.target.files[0]));
+    galleryInput.addEventListener("change", (e) => loadFile(e.target.files[0]));
+
+    rerollBtn.addEventListener("click", requestCaption);
+
+    undoBtn.addEventListener("click", () => {
+      if (historyIndex > 0) {
+        historyIndex -= 1;
+        renderMeme();
+        updateButtons();
+        setStatus(`Підпис ${historyIndex + 1} з ${captionHistory.length}`);
+      }
+    });
+
+    saveBtn.addEventListener("click", () => {
+      if (!currentImage) return;
       canvas.toBlob((blob) => {
         if (!blob) return;
-        triggerDownloadBlob(blob, filename);
-        saveBtn.textContent = '✅ Збережено в галерею';
-        pulse(20);
-        setTimeout(() => {
-          saveBtn.textContent = '💾 Зберегти в галерею';
-        }, 1500);
-      }, 'image/jpeg', 0.92);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `meme-${Date.now()}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        setStatus("Збережено на пристрій");
+      }, "image/jpeg", 0.92);
     });
 
-    downloadBtn.addEventListener('click', () => {
-      const filename = `meme_${Date.now()}.jpg`;
+    shareBtn.addEventListener("click", async () => {
+      if (!currentImage || !navigator.share) {
+        setStatus("Поширення недоступне в цьому браузері");
+        return;
+      }
       canvas.toBlob(async (blob) => {
         if (!blob) return;
-        const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
-        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-          try {
-            await navigator.share({ files: [file], title: 'Мемогенератор' });
-            return;
-          } catch (err) {
-            if (err && err.name === 'AbortError') return;
+        const file = new File([blob], `meme-${Date.now()}.jpg`, { type: "image/jpeg" });
+        try {
+          await navigator.share({ files: [file], title: "Мемогенератор" });
+          setStatus("Поділилися");
+        } catch (err) {
+          if (err && err.name !== "AbortError") {
+            setStatus("Не вдалося поділитися");
           }
         }
-        triggerDownloadBlob(blob, filename);
-      }, 'image/jpeg', 0.92);
+      }, "image/jpeg", 0.92);
     });
 
-    startCamera();
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>

@@ -104,14 +104,35 @@ ROAST_CAPTIONS = [
     ("ВИРАЗ ОБЛИЧЧЯ «ХТО ПУСТИВ ЦЬОГО КЛОУНА НА КАМЕРУ?»", ""),
 ]
 
-_deck: list[tuple[str, str]] = []
+FACE_INDICES = {
+    13, 14, 15, 17, 19, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 37, 38, 40
+}
+ABSURD_INDICES = {
+    15, 16, 18, 21, 27, 34, 39, 40
+}
+
+
+def _build_mode_decks() -> dict[str, list[tuple[str, str]]]:
+    hard_pool = list(ROAST_CAPTIONS)
+    face_pool = [ROAST_CAPTIONS[i] for i in sorted(FACE_INDICES) if i < len(ROAST_CAPTIONS)]
+    absurd_pool = [ROAST_CAPTIONS[i] for i in sorted(ABSURD_INDICES) if i < len(ROAST_CAPTIONS)]
+    return {
+        "hard": hard_pool or list(ROAST_CAPTIONS),
+        "face": face_pool or list(ROAST_CAPTIONS),
+        "absurd": absurd_pool or list(ROAST_CAPTIONS),
+    }
+
+
+MODE_POOLS = _build_mode_decks()
+_decks: dict[str, list[tuple[str, str]]] = {"hard": [], "face": [], "absurd": []}
 _recent_texts: list[str] = []
 
 
-def _refill_deck() -> None:
-    global _deck
-    _deck = list(ROAST_CAPTIONS)
-    random.shuffle(_deck)
+def _refill_mode_deck(mode: str) -> None:
+    key = mode if mode in MODE_POOLS else "hard"
+    pool = list(MODE_POOLS[key])
+    random.shuffle(pool)
+    _decks[key] = pool
 
 
 def _clean_caption_text(text: str) -> str:
@@ -152,10 +173,11 @@ def _remember_caption(top: str, bottom: str) -> None:
             _recent_texts.pop(0)
 
 
-def pick_roast() -> tuple[str, str]:
-    if not _deck:
-        _refill_deck()
-    chosen = _deck.pop()
+def pick_roast(mode: str = "hard") -> tuple[str, str]:
+    key = mode if mode in _decks else "hard"
+    if not _decks[key]:
+        _refill_mode_deck(key)
+    chosen = _decks[key].pop()
     single = _merge_single_caption(chosen[0], chosen[1])
     _remember_caption(single, "")
     return single, ""
@@ -226,7 +248,7 @@ def _call_gemini_roast(image_base64: str, api_key: str, mode: str) -> tuple[str,
 
 
 def generate_roast_caption(image_base64: str, mode: str = "hard") -> tuple[str, str, str]:
-    top, bot = pick_roast()
+    top, bot = pick_roast(mode)
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key:
