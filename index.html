@@ -51,14 +51,14 @@
       max-width: 520px;
       height: 100dvh;
       margin: 0 auto;
-      padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
-      gap: 10px;
+      padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
+      gap: 8px;
     }
 
     .topbar {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
@@ -70,9 +70,9 @@
     }
 
     .title {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       text-transform: uppercase;
       display: flex;
       align-items: center;
@@ -91,35 +91,45 @@
 
     .modes {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 3px;
       background: var(--panel);
-      padding: 4px;
-      border-radius: 14px;
+      padding: 3px;
+      border-radius: 13px;
       border: 1px solid var(--border);
+      width: 100%;
     }
 
     .mode-btn {
       border: 0;
       background: transparent;
       color: var(--muted);
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      padding: 8px 4px;
-      border-radius: 10px;
+      padding: 6px 2px;
+      border-radius: 9px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 2px;
-      line-height: 1.15;
+      line-height: 1.1;
+      min-width: 0;
+      overflow: hidden;
       transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
     }
 
     .mode-btn .ico {
-      font-size: 14px;
+      font-size: 13px;
       line-height: 1;
+    }
+
+    .mode-btn span:last-child {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .mode-btn.active {
@@ -544,9 +554,9 @@
       ctx.clearRect(0, 0, W, H);
 
       const boxX = Math.round((tpl.x ?? 0.3) * W);
-      const boxY = Math.round((tpl.y ?? 0.2) * H);
-      const boxW = Math.round((tpl.w ?? 0.4) * W);
-      const boxH = Math.round((tpl.h ?? 0.4) * H);
+      const boxY = Math.round((tpl.y ?? 0.14) * H);
+      const boxW = Math.round((tpl.w ?? 0.28) * W);
+      const boxH = Math.round((tpl.h ?? 0.28) * H);
 
       if (tpl.overlay_on_top) {
         drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, tpl.shape || "circle");
