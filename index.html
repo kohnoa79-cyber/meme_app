@@ -8,6 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&subset=cyrillic&display=swap" rel="stylesheet" />
   <title>Мемогенератор</title>
   <style>
     :root {
@@ -19,6 +22,7 @@
       --muted: #a1a1aa;
       --accent: #ef4444;
       --accent-2: #dc2626;
+      --meme-font: "Rubik Mono One", Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
     }
 
     * {
@@ -238,6 +242,7 @@
   </div>
 
   <script>
+    const MEME_FONT_STACK = '"Rubik Mono One", Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif';
     const canvas = document.getElementById("memeCanvas");
     const ctx = canvas.getContext("2d");
     const aiCanvas = document.createElement("canvas");
@@ -295,8 +300,12 @@
       updatePositionButton();
     }
 
+    function getMemeFont(fontSize) {
+      return `400 ${fontSize}px ${MEME_FONT_STACK}`;
+    }
+
     function wrapCaptionLines(text, maxWidth, fontSize) {
-      ctx.font = `900 ${fontSize}px Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif`;
+      ctx.font = getMemeFont(fontSize);
       const words = text.toUpperCase().split(/\s+/).filter(Boolean);
       const lines = [];
       let line = "";
@@ -329,22 +338,22 @@
 
       const paddingX = Math.round(canvas.width * 0.06);
       const maxWidth = canvas.width - paddingX * 2;
-      let fontSize = Math.max(24, Math.round(canvas.width * 0.062));
+      let fontSize = Math.max(22, Math.round(canvas.width * 0.052));
       let lines = wrapCaptionLines(caption, maxWidth, fontSize);
 
-      while (lines.length > 4 && fontSize > 18) {
+      while (lines.length > 4 && fontSize > 16) {
         fontSize -= 2;
         lines = wrapCaptionLines(caption, maxWidth, fontSize);
       }
 
-      const lineHeight = Math.round(fontSize * 1.16);
+      const lineHeight = Math.round(fontSize * 1.24);
       const totalHeight = lines.length * lineHeight;
       const marginY = Math.max(20, Math.round(canvas.height * 0.05));
       const startY = captionPosition === "top"
         ? marginY + lineHeight * 0.85
         : canvas.height - marginY - totalHeight + lineHeight * 0.8;
 
-      ctx.font = `900 ${fontSize}px Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif`;
+      ctx.font = getMemeFont(fontSize);
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       ctx.lineJoin = "round";
@@ -358,6 +367,16 @@
         ctx.strokeText(line, x, y);
         ctx.fillText(line, x, y);
       });
+    }
+
+    async function ensureMemeFontLoaded() {
+      if (!document.fonts || !document.fonts.ready) return;
+      try {
+        await document.fonts.ready;
+        await document.fonts.load('400 32px "Rubik Mono One"');
+      } catch (err) {
+        // Резервний шрифт використається автоматично
+      }
     }
 
     function getAiImageDataUrl() {
@@ -391,6 +410,7 @@
         const data = await res.json();
         const text = (data.top || data.bottom || "").trim();
         if (text) {
+          await ensureMemeFontLoaded();
           captionHistory = captionHistory.slice(0, historyIndex + 1);
           captionHistory.push(text);
           historyIndex = captionHistory.length - 1;
@@ -412,11 +432,12 @@
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
-        img.onload = () => {
+        img.onload = async () => {
           currentImage = img;
           captionHistory = [];
           historyIndex = -1;
           emptyHint.style.display = "none";
+          await ensureMemeFontLoaded();
           renderMeme();
           updateButtons();
           requestCaption();
@@ -438,8 +459,9 @@
       });
     });
 
-    posBtn.addEventListener("click", () => {
+    posBtn.addEventListener("click", async () => {
       if (!currentImage || !getCurrentCaption()) return;
+      await ensureMemeFontLoaded();
       captionPosition = captionPosition === "bottom" ? "top" : "bottom";
       renderMeme();
       updateButtons();
@@ -453,8 +475,9 @@
 
     rerollBtn.addEventListener("click", requestCaption);
 
-    undoBtn.addEventListener("click", () => {
+    undoBtn.addEventListener("click", async () => {
       if (historyIndex > 0) {
+        await ensureMemeFontLoaded();
         historyIndex -= 1;
         renderMeme();
         updateButtons();
