@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "meme-app-v3";
+﻿const CACHE_NAME = "meme-app-v4";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -55,3 +55,4 @@ self.addEventListener("fetch", (event) => {
       .catch(() => caches.match(request))
   );
 });
+
