@@ -246,7 +246,7 @@
     </div>
 
     <div class="stage" id="stageBox">
-      <div id="emptyHint" class="empty-hint">Зроби кадр камерою або обери фото — обличчя симетрично вставиться у мем-шаблон</div>
+      <div id="emptyHint" class="empty-hint">Зроби кадр камерою або обери фото — обличчя симетрично вставиться у готовий мем</div>
       <canvas id="memeCanvas"></canvas>
       <div class="zoom-bar" id="zoomBar">
         <button type="button" class="mini-btn" id="zoomOutBtn" title="Віддалити">−</button>
@@ -263,8 +263,8 @@
 
       <div class="row-3">
         <button type="button" class="btn btn-icon" id="undoBtn" title="Попередній варіант" disabled>↩</button>
-        <button type="button" class="btn btn-primary" id="rerollBtn" disabled>⚡ Новий мем</button>
-        <button type="button" class="btn btn-icon" id="posBtn" title="Змінити шаблон / позицію" disabled>🎭</button>
+        <button type="button" class="btn btn-primary" id="rerollBtn" disabled>⚡ Наступний мем</button>
+        <button type="button" class="btn btn-icon" id="posBtn" title="Змінити мем-шаблон / позицію" disabled>🎭</button>
       </div>
 
       <div class="row">
@@ -304,46 +304,8 @@
     const resetCropBtn = document.getElementById("resetCropBtn");
     const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 
-    const TEMPLATES = [
-      { id: "klitschko_bw", name: "Кличко Ч/Б (2014+)" },
-      { id: "pacan_2009", name: "Пацанський цитатник (2009)" },
-      { id: "demotivator_2006", name: "Демотиватор (2006)" },
-      { id: "news_breaking", name: "Термінові новини" },
-      { id: "wanted_retro", name: "Розшук" },
-      { id: "legend_2026", name: "Легенда епохи (2026)" }
-    ];
-
-    const ERA_MEMES = [
-      // Кличко-стайл і філософська логіка
-      "НЕ НІГТІ КРАСЯТЬ ЖІНКУ А ЖІНКА КРАСИТЬ ТОБОЮ ПОСТІЛЬ",
-      "ЯКЩО ВИЙТИ НА ВУЛИЦЮ І ЗАКРИТИ ОЧІ ТО НІЧОГО НЕ ВИДНО",
-      "ЗАВТРА БУДЕ ВЧОРА ЯКЩО ПРАВИЛЬНО ПЕРЕВІРИТИ КАЛЕНДАР",
-      "НЕ КОЖЕН ХТО МОВЧИТЬ МАЄ ЩО СКАЗАТИ ДЕХТО ПРОСТО ЗАБУВ СЛОВА",
-      "ГОЛОВНЕ В ЖИТТІ НЕ ВПАСТИ А ЯКЩО ВПАВ СКАЗАТИ ЩО ТАК І ЗАДУМАНО",
-      "ЯКЩО ДУМАТИ ПОСТОЯННО ТО МОЖНА ДОДУМАТИСЬ ДО ПОЛОМКИ ГОЛОВИ",
-      "ХТО НЕ РИЗИКУЄ ТОЙ НЕ П'Є А ХТО П'Є ТОЙ ЗАВТРА НЕ РИЗИКУЄ",
-      "СПРАВЖНІЙ ЧОЛОВІК ЗАВЖДИ МАЄ ПЛАН АЛЕ ПОТІМ ЙОГО ГУБИТЬ",
-
-      // 2005–2010: Башорг, демотиватори, «превед», «язь»
-      "2006 РІК: ЗІБРАВСЯ ПРАЦЮВАТИ АЛЕ ВІДКРИВ ІНТЕРНЕТ І ВСЕ",
-      "2007 РІК: КОЛИ ТВОЯ ПРОБЛЕМА БІЛЬША ЗА КНОПКУ ENTER",
-      "2008 РІК: ЕМОЦІЇ НА НУЛІ КРИЗА НА МАКСИМУМІ",
-      "2009 РІК: ВИГЛЯДАЮ ТАК НІБИ ЗНАЮ ПАРОЛЬ ВІД ВСЕСВІТУ",
-      "2010 РІК: Я НЕ ГАЛЬМО Я ПРОСТО РЕТЕЛЬНІШЕ ОБДУМУЮ ПИЗДЕЦЬ",
-
-      // 2011–2018: «Упоротий лис», «Нічого не бачу», «Скинь ще»
-      "2012 РІК: КОЛИ ПЕРЕПЛУТАВ КАВУ З ЕНЕРГЕТИКОМ І ВІДЧУВ ПУЛЬС У П'ЯТКАХ",
-      "2014 РІК: СПОКІЙНО БЕЗ ПАНІКИ АЛЕ КНОПКУ УЖЕ НАТИСНУВ",
-      "2016 РІК: КОЛИ ЗАПИТАЛИ ЯК СПРАВИ А ТИ ЗГАДАВ УСЕ З 2011 РОКУ",
-      "2018 РІК: Я НЕ ЗАПІЗНИВСЯ Я ПРИЙШОВ У НОВІЙ РЕАЛЬНОСТІ",
-
-      // 2019–2026: Карантин, блекаути, дедлайни, ШІ-епоха
-      "2020 РІК: ВИЙШОВ У МАГАЗИН ЗА ХЛІБОМ А ПОВЕРНУВСЯ З ПАСПОРТОМ КОВБОЯ",
-      "2022 РІК: ЗАРЯД БАТАРЕЇ 4% АЛЕ АМБІЦІЙ НА ТРИ ДОБИ",
-      "2024 РІК: КОЛИ ОБІЦЯВ ЛЯГТИ О 23:00 АЛЕ СПОРИШ ДО 03:15",
-      "2025 РІК: ШІ ПОДИВИВСЯ НА МІЙ КОД І ВИКЛИКАВ ПСИХОЛОГА",
-      "2026 РІК: ПЛАН БУВ ЧІТКИЙ ПОКИ НЕ ПОЧАВСЯ РОБОЧИЙ ДЕНЬ"
-    ];
+    let imageTemplates = [];
+    const loadedTemplateImgs = new Map();
 
     let currentImage = null;
     let currentMode = "template";
@@ -353,8 +315,8 @@
     let historyIndex = -1;
     let isGenerating = false;
 
-    // Симетричне кадрування обличчя
-    let faceZoom = 1.18;
+    // Симетричне позиціонування обличчя всередині слоту готового мему
+    let faceZoom = 1.25;
     let faceOffsetX = 0;
     let faceOffsetY = -0.04;
     let isDragging = false;
@@ -378,55 +340,68 @@
       const hasImg = Boolean(currentImage);
       const hasCaption = Boolean(getCurrentCaption());
       const isTemplateMode = currentMode === "template";
+      const hasTemplates = imageTemplates.length > 0;
 
       rerollBtn.disabled = !hasImg || isGenerating;
       rerollBtn.textContent = isGenerating
         ? "⏳ Думаю..."
-        : (isTemplateMode ? "⚡ Новий мем" : "⚡ Новий підпис");
+        : (isTemplateMode ? "⚡ Наступний мем" : "⚡ Новий підпис");
 
       undoBtn.disabled = !hasImg || isGenerating || historyIndex <= 0;
-      posBtn.disabled = !hasImg || isGenerating || (!isTemplateMode && !hasCaption);
-      saveBtn.disabled = !hasImg || isGenerating || (!isTemplateMode && !hasCaption);
-      shareBtn.disabled = !hasImg || isGenerating || (!isTemplateMode && !hasCaption);
+      posBtn.disabled = !hasImg || isGenerating || (isTemplateMode ? !hasTemplates : !hasCaption);
+      saveBtn.disabled = !hasImg || isGenerating || (isTemplateMode ? !hasTemplates : !hasCaption);
+      shareBtn.disabled = !hasImg || isGenerating || (isTemplateMode ? !hasTemplates : !hasCaption);
 
-      zoomBar.classList.toggle("visible", hasImg && isTemplateMode);
+      zoomBar.classList.toggle("visible", hasImg && isTemplateMode && hasTemplates);
 
       if (isTemplateMode) {
         posBtn.textContent = "🎭";
-        posBtn.title = "Перемкнути мем-шаблон";
+        posBtn.title = "Наступна готова картинка-мем";
       } else {
         posBtn.textContent = captionPosition === "top" ? "⬆️" : "⬇️";
         posBtn.title = captionPosition === "top" ? "Текст зверху" : "Текст знизу";
       }
     }
 
-    function wrapLines(text, maxWidth, fontSize) {
-      ctx.font = getMemeFont(fontSize);
-      const words = text.toUpperCase().split(/\s+/).filter(Boolean);
-      const lines = [];
-      let line = "";
-
-      for (const word of words) {
-        const candidate = line ? `${line} ${word}` : word;
-        if (ctx.measureText(candidate).width <= maxWidth) {
-          line = candidate;
-        } else {
-          if (line) lines.push(line);
-          line = word;
+    async function loadTemplateList() {
+      try {
+        const res = await fetch("/api/templates");
+        if (!res.ok) return;
+        const data = await res.json();
+        imageTemplates = Array.isArray(data.templates) ? data.templates : [];
+        if (!imageTemplates.length && currentMode === "template") {
+          setStatus("Поклади готові картинки мемів у папку templates/");
         }
-      }
-      if (line) lines.push(line);
-      return lines;
+      } catch (err) {}
     }
 
-    function drawSymmetricFace(boxX, boxY, boxW, boxH, shape = "rect", filterCss = "none", symmetricBlend = true) {
+    function getTemplateImage(tpl) {
+      if (!tpl) return null;
+      if (loadedTemplateImgs.has(tpl.url)) {
+        return loadedTemplateImgs.get(tpl.url);
+      }
+      const img = new Image();
+      img.onload = () => {
+        loadedTemplateImgs.set(tpl.url, img);
+        if (currentMode === "template" && currentImage) {
+          renderMeme();
+        }
+      };
+      img.onerror = () => {
+        setStatus(`Не знайдено файл ${tpl.url} у папці templates/`);
+      };
+      img.src = tpl.url;
+      return null;
+    }
+
+    function drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, shape = "circle") {
       ctx.save();
       ctx.beginPath();
       if (shape === "circle") {
         const r = Math.min(boxW, boxH) / 2;
         ctx.arc(boxX + boxW / 2, boxY + boxH / 2, r, 0, Math.PI * 2);
-      } else if (shape === "rounded") {
-        ctx.roundRect(boxX, boxY, boxW, boxH, 24);
+      } else if (shape === "oval") {
+        ctx.ellipse(boxX + boxW / 2, boxY + boxH / 2, boxW / 2, boxH / 2, 0, 0, Math.PI * 2);
       } else {
         ctx.rect(boxX, boxY, boxW, boxH);
       }
@@ -449,223 +424,71 @@
       const leftX = cx - drawW / 2;
       const topY = cy - drawH / 2;
 
-      ctx.filter = filterCss;
       ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
 
-      // Легка симетрична стабілізація центральної осі без втрати живості
-      if (symmetricBlend) {
-        ctx.save();
-        ctx.globalAlpha = 0.22;
-        ctx.translate(cx * 2, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
-        ctx.restore();
-      }
+      // Симетрична стабілізація центральної осі обличчя
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      ctx.translate(cx * 2, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
+      ctx.restore();
 
       ctx.restore();
     }
 
-    function drawImpactStrokeText(lines, centerX, startY, fontSize, lineHeight, fillColor = "#ffffff", strokeColor = "#000000") {
-      ctx.font = getMemeFont(fontSize);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.lineJoin = "round";
-      ctx.lineWidth = Math.max(6, Math.round(fontSize * 0.18));
-      ctx.strokeStyle = strokeColor;
-      ctx.fillStyle = fillColor;
+    function renderImageTemplateMeme() {
+      if (!imageTemplates.length) {
+        setStatus("Додай готові картинки (PNG/JPG) у папку templates/");
+        return;
+      }
+      const tpl = imageTemplates[templateIndex % imageTemplates.length];
+      const tplImg = getTemplateImage(tpl);
 
-      lines.forEach((line, idx) => {
-        const y = startY + idx * lineHeight;
-        ctx.strokeText(line, centerX, y);
-        ctx.fillText(line, centerX, y);
-      });
-    }
-
-    function renderTemplateMeme(caption) {
-      const W = 900;
-      const H = 1120;
+      const W = tplImg ? tplImg.naturalWidth : 900;
+      const H = tplImg ? tplImg.naturalHeight : 900;
       canvas.width = W;
       canvas.height = H;
-      const tpl = TEMPLATES[templateIndex % TEMPLATES.length].id;
+      ctx.clearRect(0, 0, W, H);
 
-      if (tpl === "klitschko_bw") {
-        // Класичний Ч/Б портрет у стилі скріна з великим текстом в обводці
-        ctx.fillStyle = "#060606";
-        ctx.fillRect(0, 0, W, H);
-        drawSymmetricFace(0, 0, W, H, "rect", "grayscale(1) contrast(1.42) brightness(0.95)", true);
+      const boxX = Math.round((tpl.x ?? 0.3) * W);
+      const boxY = Math.round((tpl.y ?? 0.2) * H);
+      const boxW = Math.round((tpl.w ?? 0.4) * W);
+      const boxH = Math.round((tpl.h ?? 0.4) * H);
 
-        const grad = ctx.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, "rgba(0,0,0,0.45)");
-        grad.addColorStop(0.5, "rgba(0,0,0,0.05)");
-        grad.addColorStop(1, "rgba(0,0,0,0.55)");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, W, H);
-
-        let fSize = 44;
-        let lines = wrapLines(caption, W - 70, fSize);
-        while (lines.length > 5 && fSize > 24) {
-          fSize -= 2;
-          lines = wrapLines(caption, W - 70, fSize);
+      if (tpl.overlay_on_top) {
+        drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, tpl.shape || "circle");
+        if (tplImg) {
+          ctx.drawImage(tplImg, 0, 0, W, H);
         }
-        const lh = Math.round(fSize * 1.24);
-        const half = Math.ceil(lines.length / 2);
-        const topLines = lines.slice(0, half);
-        const botLines = lines.slice(half);
-
-        drawImpactStrokeText(topLines, W / 2, 95, fSize, lh);
-        drawImpactStrokeText(botLines, W / 2, H - 80 - Math.max(0, botLines.length - 1) * lh, fSize, lh);
-
-      } else if (tpl === "pacan_2009") {
-        // Пацанський цитатник 2009 з контрастним портретом і нижньою цитатою
-        ctx.fillStyle = "#111111";
-        ctx.fillRect(0, 0, W, H);
-        drawSymmetricFace(40, 40, W - 80, 740, "rounded", "grayscale(1) contrast(1.3)", true);
-
-        ctx.fillStyle = "rgba(0,0,0,0.72)";
-        ctx.fillRect(40, 795, W - 80, 285);
-        ctx.strokeStyle = "rgba(255,255,255,0.22)";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(40, 795, W - 80, 285);
-
-        let fSize = 30;
-        let lines = wrapLines(caption, W - 120, fSize);
-        while (lines.length > 4 && fSize > 18) {
-          fSize -= 2;
-          lines = wrapLines(caption, W - 120, fSize);
-        }
-        const lh = Math.round(fSize * 1.3);
-        const startY = 795 + (285 - lines.length * lh) / 2 + lh * 0.78;
-        drawImpactStrokeText(lines, W / 2, startY, fSize, lh, "#facc15", "#000000");
-
-      } else if (tpl === "demotivator_2006") {
-        // Демотиватор 2006
-        ctx.fillStyle = "#050505";
-        ctx.fillRect(0, 0, W, H);
-
-        const bx = 92, by = 78, bw = W - 184, bh = 665;
-        drawSymmetricFace(bx, by, bw, bh, "rect", "contrast(1.12)", true);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 5;
-        ctx.strokeRect(bx - 12, by - 12, bw + 24, bh + 24);
-
-        let fSize = 31;
-        let lines = wrapLines(caption, W - 110, fSize);
-        while (lines.length > 4 && fSize > 18) {
-          fSize -= 2;
-          lines = wrapLines(caption, W - 110, fSize);
-        }
-        const lh = Math.round(fSize * 1.3);
-        drawImpactStrokeText(lines, W / 2, 835, fSize, lh, "#ffffff", "#050505");
-
-      } else if (tpl === "news_breaking") {
-        // Термінові новини
-        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-        bgGrad.addColorStop(0, "#0f172a");
-        bgGrad.addColorStop(0.6, "#1e3a8a");
-        bgGrad.addColorStop(1, "#090d16");
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.fillStyle = "#dc2626";
-        ctx.fillRect(44, 42, 220, 56);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = getMemeFont(26);
-        ctx.textAlign = "center";
-        ctx.fillText("LIVE • 18+", 154, 80);
-
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = getMemeFont(28);
-        ctx.textAlign = "right";
-        ctx.fillText("ТЕРМІНОВО", W - 44, 80);
-
-        const bx = 54, by = 126, bw = W - 108, bh = 660;
-        drawSymmetricFace(bx, by, bw, bh, "rounded", "contrast(1.08) saturate(1.12)", true);
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, bw, bh, 24);
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(44, 820, W - 88, 250);
-
-        let fSize = 29;
-        let lines = wrapLines(caption, W - 130, fSize);
-        while (lines.length > 4 && fSize > 18) {
-          fSize -= 2;
-          lines = wrapLines(caption, W - 130, fSize);
-        }
-        ctx.fillStyle = "#09090b";
-        ctx.font = getMemeFont(fSize);
-        ctx.textAlign = "center";
-        const lh = Math.round(fSize * 1.3);
-        const startY = 820 + (250 - lines.length * lh) / 2 + lh * 0.78;
-        lines.forEach((ln, i) => ctx.fillText(ln, W / 2, startY + i * lh));
-
-      } else if (tpl === "wanted_retro") {
-        // Розшук
-        const paperGrad = ctx.createLinearGradient(0, 0, 0, H);
-        paperGrad.addColorStop(0, "#e7d3b0");
-        paperGrad.addColorStop(1, "#c8a97e");
-        ctx.fillStyle = paperGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.strokeStyle = "#3f2305";
-        ctx.lineWidth = 14;
-        ctx.strokeRect(32, 32, W - 64, H - 64);
-
-        ctx.fillStyle = "#3f2305";
-        ctx.font = getMemeFont(54);
-        ctx.textAlign = "center";
-        ctx.fillText("РОЗШУК", W / 2, 140);
-
-        const bx = 110, by = 180, bw = W - 220, bh = 580;
-        drawSymmetricFace(bx, by, bw, bh, "rect", "sepia(0.45) contrast(1.18)", true);
-        ctx.strokeStyle = "#3f2305";
-        ctx.lineWidth = 8;
-        ctx.strokeRect(bx, by, bw, bh);
-
-        let fSize = 29;
-        let lines = wrapLines(caption, W - 130, fSize);
-        while (lines.length > 4 && fSize > 18) {
-          fSize -= 2;
-          lines = wrapLines(caption, W - 130, fSize);
-        }
-        ctx.fillStyle = "#2b1603";
-        ctx.font = getMemeFont(fSize);
-        const lh = Math.round(fSize * 1.3);
-        lines.forEach((ln, i) => ctx.fillText(ln, W / 2, 830 + i * lh));
-
       } else {
-        // Легенда епохи (2026)
-        ctx.fillStyle = "#18181b";
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.fillStyle = "#facc15";
-        ctx.font = getMemeFont(40);
-        ctx.textAlign = "center";
-        ctx.fillText("ЛЕГЕНДА ЕПОХИ", W / 2, 115);
-
-        const size = 560;
-        const bx = (W - size) / 2;
-        const by = 165;
-        drawSymmetricFace(bx, by, size, size, "circle", "contrast(1.12) saturate(1.15)", true);
-
-        ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 12;
-        ctx.beginPath();
-        ctx.arc(W / 2, by + size / 2, size / 2, 0, Math.PI * 2);
-        ctx.stroke();
-
-        let fSize = 30;
-        let lines = wrapLines(caption, W - 110, fSize);
-        while (lines.length > 4 && fSize > 18) {
-          fSize -= 2;
-          lines = wrapLines(caption, W - 110, fSize);
+        if (tplImg) {
+          ctx.drawImage(tplImg, 0, 0, W, H);
+        } else {
+          ctx.fillStyle = "#18181b";
+          ctx.fillRect(0, 0, W, H);
         }
-        const lh = Math.round(fSize * 1.3);
-        drawImpactStrokeText(lines, W / 2, 815, fSize, lh, "#ffffff", "#000000");
+        drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, tpl.shape || "circle");
       }
+    }
+
+    function wrapLines(text, maxWidth, fontSize) {
+      ctx.font = getMemeFont(fontSize);
+      const words = text.toUpperCase().split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = "";
+
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (ctx.measureText(candidate).width <= maxWidth) {
+          line = candidate;
+        } else {
+          if (line) lines.push(line);
+          line = word;
+        }
+      }
+      if (line) lines.push(line);
+      return lines;
     }
 
     function renderClassicMeme(caption) {
@@ -696,24 +519,29 @@
         ? marginY + lineHeight * 0.85
         : canvas.height - marginY - totalHeight + lineHeight * 0.8;
 
-      drawImpactStrokeText(lines, canvas.width / 2, startY, fontSize, lineHeight);
+      ctx.font = getMemeFont(fontSize);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.14));
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.92)";
+      ctx.fillStyle = "#ffffff";
+
+      lines.forEach((line, idx) => {
+        const y = startY + idx * lineHeight;
+        const x = canvas.width / 2;
+        ctx.strokeText(line, x, y);
+        ctx.fillText(line, x, y);
+      });
     }
 
     function renderMeme() {
       if (!currentImage) return;
-      const caption = getCurrentCaption();
       if (currentMode === "template") {
-        const fallbackEra = ERA_MEMES[templateIndex % ERA_MEMES.length];
-        renderTemplateMeme(caption || fallbackEra);
+        renderImageTemplateMeme();
       } else {
-        renderClassicMeme(caption);
+        renderClassicMeme(getCurrentCaption());
       }
-    }
-
-    function pickEraCaption() {
-      const pool = ERA_MEMES.filter((item) => !captionHistory.slice(-12).includes(item));
-      const source = pool.length ? pool : ERA_MEMES;
-      return source[Math.floor(Math.random() * source.length)];
     }
 
     async function ensureMemeFontLoaded() {
@@ -738,24 +566,27 @@
     async function requestCaption(rotateTemplate = false) {
       if (!currentImage || isGenerating) return;
       isGenerating = true;
-      if (rotateTemplate && currentMode === "template") {
-        templateIndex = (templateIndex + 1) % TEMPLATES.length;
-      }
-      updateButtons();
 
-      if (currentMode === "template") {
-        await ensureMemeFontLoaded();
-        const eraText = pickEraCaption();
-        captionHistory = captionHistory.slice(0, historyIndex + 1);
-        captionHistory.push(eraText);
-        historyIndex = captionHistory.length - 1;
+      if (rotateTemplate && currentMode === "template" && imageTemplates.length) {
+        templateIndex = (templateIndex + 1) % imageTemplates.length;
         renderMeme();
         isGenerating = false;
         updateButtons();
-        setStatus(`${TEMPLATES[templateIndex].name} • рухай фото пальцем`);
+        setStatus(`Мем: ${imageTemplates[templateIndex].name} • рухай фото пальцем`);
         return;
       }
 
+      if (currentMode === "template") {
+        renderMeme();
+        isGenerating = false;
+        updateButtons();
+        if (imageTemplates.length) {
+          setStatus(`Мем: ${imageTemplates[templateIndex].name} • рухай фото пальцем`);
+        }
+        return;
+      }
+
+      updateButtons();
       setStatus("Генерую жорсткий підпис...");
       try {
         const res = await fetch("/api/suggest-text", {
@@ -797,10 +628,13 @@
           currentImage = img;
           captionHistory = [];
           historyIndex = -1;
-          faceZoom = 1.18;
+          faceZoom = 1.25;
           faceOffsetX = 0;
           faceOffsetY = -0.04;
           emptyHint.style.display = "none";
+          if (!imageTemplates.length && currentMode === "template") {
+            await loadTemplateList();
+          }
           await ensureMemeFontLoaded();
           renderMeme();
           updateButtons();
@@ -825,8 +659,8 @@
       const dy = (e.clientY - dragStartY) / Math.max(200, stageBox.clientHeight);
       dragStartX = e.clientX;
       dragStartY = e.clientY;
-      faceOffsetX = Math.max(-0.5, Math.min(0.5, faceOffsetX + dx));
-      faceOffsetY = Math.max(-0.5, Math.min(0.5, faceOffsetY + dy));
+      faceOffsetX = Math.max(-0.6, Math.min(0.6, faceOffsetX + dx));
+      faceOffsetY = Math.max(-0.6, Math.min(0.6, faceOffsetY + dy));
       renderMeme();
     });
 
@@ -835,45 +669,50 @@
     });
 
     zoomInBtn.addEventListener("click", () => {
-      faceZoom = Math.min(2.6, +(faceZoom + 0.15).toFixed(2));
+      faceZoom = Math.min(2.8, +(faceZoom + 0.15).toFixed(2));
       renderMeme();
     });
 
     zoomOutBtn.addEventListener("click", () => {
-      faceZoom = Math.max(0.85, +(faceZoom - 0.15).toFixed(2));
+      faceZoom = Math.max(0.8, +(faceZoom - 0.15).toFixed(2));
       renderMeme();
     });
 
     resetCropBtn.addEventListener("click", () => {
-      faceZoom = 1.18;
+      faceZoom = 1.25;
       faceOffsetX = 0;
       faceOffsetY = -0.04;
       renderMeme();
     });
 
     modeButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const nextMode = btn.dataset.mode;
         if (!nextMode || nextMode === currentMode) return;
         currentMode = nextMode;
         modeButtons.forEach((b) => b.classList.toggle("active", b === btn));
+        if (currentMode === "template" && !imageTemplates.length) {
+          await loadTemplateList();
+        }
         updateButtons();
         if (currentImage) {
           renderMeme();
-          requestCaption(false);
+          if (currentMode !== "template" && !getCurrentCaption()) {
+            requestCaption(false);
+          }
         }
       });
     });
 
     posBtn.addEventListener("click", async () => {
       if (!currentImage) return;
-      await ensureMemeFontLoaded();
-      if (currentMode === "template") {
-        templateIndex = (templateIndex + 1) % TEMPLATES.length;
+      if (currentMode === "template" && imageTemplates.length) {
+        templateIndex = (templateIndex + 1) % imageTemplates.length;
         renderMeme();
         updateButtons();
-        setStatus(`Шаблон: ${TEMPLATES[templateIndex].name}`);
+        setStatus(`Мем: ${imageTemplates[templateIndex].name}`);
       } else if (getCurrentCaption()) {
+        await ensureMemeFontLoaded();
         captionPosition = captionPosition === "bottom" ? "top" : "bottom";
         renderMeme();
         updateButtons();
@@ -932,6 +771,8 @@
         }
       }, "image/jpeg", 0.92);
     });
+
+    loadTemplateList().then(updateButtons);
 
     if ("serviceWorker" in navigator) {
       let refreshing = false;

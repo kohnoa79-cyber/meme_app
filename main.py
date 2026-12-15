@@ -4,16 +4,21 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from io import BytesIO
 import json
 import os
+from pathlib import Path
 import random
 import re
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from google import genai
 from google.genai import types
 from PIL import Image
 from pydantic import BaseModel
 
 app = FastAPI()
+
+BASE_DIR = Path(__file__).resolve().parent
+TEMPLATES_DIR = BASE_DIR / "templates"
+ALLOWED_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 GEMINI_EXECUTOR = ThreadPoolExecutor(max_workers=2)
 GEMINI_TIMEOUT_SEC = 7.5
@@ -340,6 +345,41 @@ def generate_roast_caption(
     return top, bot, "deck"
 
 
+def _load_image_templates() -> list[dict]:
+    if not TEMPLATES_DIR.exists():
+        return []
+
+    cfg_path = TEMPLATES_DIR / "templates.json"
+    configured: dict[str, dict] = {}
+    if cfg_path.exists():
+        try:
+            raw_list = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(raw_list, list):
+                for entry in raw_list:
+                    if isinstance(entry, dict) and entry.get("file"):
+                        configured[str(entry["file"])] = entry
+        except Exception:
+            pass
+
+    items: list[dict] = []
+    for file_path in sorted(TEMPLATES_DIR.iterdir(), key=lambda p: p.name.lower()):
+        if not file_path.is_file() or file_path.suffix.lower() not in ALLOWED_IMG_EXTS:
+            continue
+        meta = configured.get(file_path.name, {})
+        items.append({
+            "id": str(meta.get("id") or file_path.stem),
+            "name": str(meta.get("name") or file_path.stem),
+            "url": f"/templates/{file_path.name}",
+            "x": float(meta.get("x", 0.3)),
+            "y": float(meta.get("y", 0.2)),
+            "w": float(meta.get("w", 0.4)),
+            "h": float(meta.get("h", 0.4)),
+            "shape": str(meta.get("shape", "circle")),
+            "overlay_on_top": bool(meta.get("overlay_on_top", False)),
+        })
+    return items
+
+
 @app.get("/")
 def index():
     return FileResponse("index.html")
@@ -358,6 +398,22 @@ def service_worker():
 @app.get("/icon.png")
 def icon():
     return FileResponse("icon.png", media_type="image/png")
+
+
+@app.get("/api/templates")
+def get_templates():
+    return JSONResponse({"templates": _load_image_templates()})
+
+
+@app.get("/templates/{filename}")
+def serve_template_image(filename: str):
+    safe_name = Path(filename).name
+    if safe_name != filename:
+        raise HTTPException(status_code=400, detail="Некоректне ім'я файлу")
+    target = TEMPLATES_DIR / safe_name
+    if not target.exists() or not target.is_file() or target.suffix.lower() not in ALLOWED_IMG_EXTS:
+        raise HTTPException(status_code=404, detail="Шаблон не знайдено")
+    return FileResponse(target)
 
 
 @app.post("/api/suggest-text")
