@@ -15,13 +15,14 @@
   <style>
     :root {
       --bg: #09090b;
-      --panel: #141418;
-      --panel-2: #1e1e24;
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #f4f4f5;
+      --panel: #131317;
+      --panel-2: #1f1f26;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #fafafa;
       --muted: #a1a1aa;
       --accent: #ef4444;
       --accent-2: #dc2626;
+      --accent-glow: rgba(239, 68, 68, 0.28);
     }
 
     * {
@@ -35,10 +36,11 @@
       width: 100%;
       height: 100dvh;
       overflow: hidden;
-      background: var(--bg);
+      background: radial-gradient(circle at 50% 0%, #17171f 0%, var(--bg) 55%);
       color: var(--text);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overscroll-behavior: none;
+      user-select: none;
     }
 
     .app {
@@ -46,36 +48,55 @@
       flex-direction: column;
       justify-content: space-between;
       width: 100%;
+      max-width: 520px;
       height: 100dvh;
-      padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)) 12px;
-      gap: 8px;
+      margin: 0 auto;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
+      gap: 10px;
     }
 
     .topbar {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+      flex-direction: column;
+      gap: 8px;
       flex-shrink: 0;
     }
 
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+
     .title {
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 800;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
-      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-18 {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
     }
 
     .modes {
-      display: flex;
-      align-items: center;
-      gap: 3px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
       background: var(--panel);
-      padding: 3px;
-      border-radius: 12px;
+      padding: 4px;
+      border-radius: 14px;
       border: 1px solid var(--border);
-      overflow-x: auto;
     }
 
     .mode-btn {
@@ -84,16 +105,31 @@
       color: var(--muted);
       font-size: 11px;
       font-weight: 700;
-      padding: 5px 7px;
-      border-radius: 9px;
+      padding: 8px 4px;
+      border-radius: 10px;
       cursor: pointer;
-      white-space: nowrap;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      line-height: 1.15;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .mode-btn .ico {
+      font-size: 14px;
+      line-height: 1;
     }
 
     .mode-btn.active {
       background: var(--panel-2);
       color: var(--text);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .mode-btn:active {
+      transform: scale(0.96);
     }
 
     .stage {
@@ -103,12 +139,13 @@
       width: 100%;
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
       touch-action: none;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
     }
 
     canvas {
@@ -117,27 +154,37 @@
       width: auto;
       height: auto;
       display: block;
+      border-radius: 12px;
     }
 
     .empty-hint {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
       text-align: center;
       color: var(--muted);
       font-size: 13px;
-      padding: 0 20px;
-      line-height: 1.4;
+      padding: 0 24px;
+      line-height: 1.45;
+    }
+
+    .empty-hint .big-ico {
+      font-size: 34px;
+      opacity: 0.9;
     }
 
     .zoom-bar {
       position: absolute;
-      bottom: 8px;
-      right: 8px;
+      bottom: 10px;
+      right: 10px;
       display: none;
       gap: 6px;
-      background: rgba(9, 9, 11, 0.78);
+      background: rgba(12, 12, 16, 0.82);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 4px;
-      backdrop-filter: blur(6px);
+      border-radius: 14px;
+      padding: 5px;
+      backdrop-filter: blur(8px);
     }
 
     .zoom-bar.visible {
@@ -148,12 +195,19 @@
       border: 0;
       background: var(--panel-2);
       color: var(--text);
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      font-size: 14px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      font-size: 16px;
       font-weight: 800;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-btn:active {
+      transform: scale(0.94);
     }
 
     .controls {
@@ -171,7 +225,7 @@
 
     .row-3 {
       display: grid;
-      grid-template-columns: auto 1fr auto;
+      grid-template-columns: 48px 1fr 48px;
       gap: 8px;
       align-items: center;
     }
@@ -182,50 +236,53 @@
       color: var(--text);
       font-size: 13px;
       font-weight: 700;
-      height: 44px;
+      height: 46px;
       padding: 0 12px;
       border-radius: 14px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
       white-space: nowrap;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
     }
 
     .btn:active:not(:disabled) {
-      transform: scale(0.98);
+      transform: scale(0.97);
     }
 
     .btn:disabled {
-      opacity: 0.4;
+      opacity: 0.38;
       cursor: not-allowed;
     }
 
     .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
+      height: 48px;
+      background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%);
+      border-color: rgba(255, 255, 255, 0.14);
       color: #fff;
-    }
-
-    .btn-primary:active:not(:disabled) {
-      background: var(--accent-2);
+      font-size: 14px;
+      box-shadow: 0 4px 16px var(--accent-glow);
     }
 
     .btn-icon {
-      width: 44px;
+      width: 48px;
+      height: 48px;
       padding: 0;
-      font-size: 15px;
+      font-size: 17px;
     }
 
     .status {
       font-size: 11px;
       color: var(--muted);
       text-align: center;
-      min-height: 14px;
+      min-height: 15px;
+      line-height: 1.3;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      padding: 0 4px;
     }
 
     input[type="file"] {
@@ -236,17 +293,22 @@
 <body>
   <div class="app">
     <div class="topbar">
-      <div class="title">Мемогенератор</div>
+      <div class="brand-row">
+        <div class="title">Мемогенератор <span class="badge-18">18+</span></div>
+      </div>
       <div class="modes" role="group" aria-label="Режим мему">
-        <button type="button" class="mode-btn active" data-mode="template">🎭 Шаблон</button>
-        <button type="button" class="mode-btn" data-mode="hard">🔥 Розйоб</button>
-        <button type="button" class="mode-btn" data-mode="face">👀 Обличчя</button>
-        <button type="button" class="mode-btn" data-mode="absurd">🤪 Абсурд</button>
+        <button type="button" class="mode-btn active" data-mode="template"><span class="ico">🎭</span><span>Шаблон</span></button>
+        <button type="button" class="mode-btn" data-mode="hard"><span class="ico">🔥</span><span>Розйоб</span></button>
+        <button type="button" class="mode-btn" data-mode="face"><span class="ico">👀</span><span>Обличчя</span></button>
+        <button type="button" class="mode-btn" data-mode="absurd"><span class="ico">🤪</span><span>Абсурд</span></button>
       </div>
     </div>
 
     <div class="stage" id="stageBox">
-      <div id="emptyHint" class="empty-hint">Зроби кадр камерою або обери фото — обличчя симетрично вставиться у готовий мем</div>
+      <div id="emptyHint" class="empty-hint">
+        <div class="big-ico">📸</div>
+        <div>Зроби кадр камерою або обери фото з галереї — обличчя автоматично стане в шаблон</div>
+      </div>
       <canvas id="memeCanvas"></canvas>
       <div class="zoom-bar" id="zoomBar">
         <button type="button" class="mini-btn" id="zoomOutBtn" title="Віддалити">−</button>
@@ -387,7 +449,7 @@
         }
       };
       img.onerror = () => {
-        setStatus(`Не знайдено файл ${tpl.url} у папці templates/`);
+        setStatus(`Не знайдено файл ${tpl.url}`);
       };
       img.src = tpl.url;
       return null;
@@ -432,7 +494,6 @@
       ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
       ctx.restore();
 
-      // Плавне затемнення по краях слоту, щоб вріз не різав око як наклейка
       const edgeGrad = ctx.createRadialGradient(
         boxX + boxW / 2,
         boxY + boxH / 2,
