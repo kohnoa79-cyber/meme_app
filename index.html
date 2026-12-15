@@ -57,7 +57,7 @@
     }
 
     .title {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       letter-spacing: 0.02em;
       text-transform: uppercase;
@@ -180,7 +180,7 @@
     .btn-icon {
       width: 44px;
       padding: 0;
-      font-size: 16px;
+      font-size: 15px;
     }
 
     .status {
@@ -223,10 +223,13 @@
       <div class="row-3">
         <button type="button" class="btn btn-icon" id="undoBtn" title="Попередній підпис" disabled>↩</button>
         <button type="button" class="btn btn-primary" id="rerollBtn" disabled>⚡ Новий підпис</button>
-        <button type="button" class="btn btn-icon" id="shareBtn" title="Поділитися" disabled>📤</button>
+        <button type="button" class="btn btn-icon" id="posBtn" title="Позиція тексту" disabled>⬇️</button>
       </div>
 
-      <button type="button" class="btn" id="saveBtn" disabled>💾 Зберегти на пристрій</button>
+      <div class="row">
+        <button type="button" class="btn" id="saveBtn" disabled>💾 Зберегти</button>
+        <button type="button" class="btn" id="shareBtn" disabled>📤 Поділитися</button>
+      </div>
       <div class="status" id="statusText"></div>
     </div>
 
@@ -237,6 +240,9 @@
   <script>
     const canvas = document.getElementById("memeCanvas");
     const ctx = canvas.getContext("2d");
+    const aiCanvas = document.createElement("canvas");
+    const aiCtx = aiCanvas.getContext("2d");
+
     const emptyHint = document.getElementById("emptyHint");
     const statusText = document.getElementById("statusText");
 
@@ -246,12 +252,14 @@
     const galleryBtn = document.getElementById("galleryBtn");
     const rerollBtn = document.getElementById("rerollBtn");
     const undoBtn = document.getElementById("undoBtn");
+    const posBtn = document.getElementById("posBtn");
     const saveBtn = document.getElementById("saveBtn");
     const shareBtn = document.getElementById("shareBtn");
     const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 
     let currentImage = null;
     let currentMode = "hard";
+    let captionPosition = "bottom";
     let captionHistory = [];
     let historyIndex = -1;
     let isGenerating = false;
@@ -265,12 +273,26 @@
       return captionHistory[historyIndex] || "";
     }
 
+    function updatePositionButton() {
+      if (captionPosition === "top") {
+        posBtn.textContent = "⬆️";
+        posBtn.title = "Текст зверху (натисни для низу)";
+      } else {
+        posBtn.textContent = "⬇️";
+        posBtn.title = "Текст знизу (натисни для верху)";
+      }
+    }
+
     function updateButtons() {
       const hasImg = Boolean(currentImage);
+      const hasCaption = Boolean(getCurrentCaption());
       rerollBtn.disabled = !hasImg || isGenerating;
+      rerollBtn.textContent = isGenerating ? "⏳ Думаю..." : "⚡ Новий підпис";
       undoBtn.disabled = !hasImg || isGenerating || historyIndex <= 0;
-      saveBtn.disabled = !hasImg || isGenerating || !getCurrentCaption();
-      shareBtn.disabled = !hasImg || isGenerating || !getCurrentCaption();
+      posBtn.disabled = !hasImg || isGenerating || !hasCaption;
+      saveBtn.disabled = !hasImg || isGenerating || !hasCaption;
+      shareBtn.disabled = !hasImg || isGenerating || !hasCaption;
+      updatePositionButton();
     }
 
     function wrapCaptionLines(text, maxWidth, fontSize) {
@@ -317,8 +339,10 @@
 
       const lineHeight = Math.round(fontSize * 1.16);
       const totalHeight = lines.length * lineHeight;
-      const bottomMargin = Math.max(20, Math.round(canvas.height * 0.05));
-      const startY = canvas.height - bottomMargin - totalHeight + lineHeight * 0.8;
+      const marginY = Math.max(20, Math.round(canvas.height * 0.05));
+      const startY = captionPosition === "top"
+        ? marginY + lineHeight * 0.85
+        : canvas.height - marginY - totalHeight + lineHeight * 0.8;
 
       ctx.font = `900 ${fontSize}px Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif`;
       ctx.textAlign = "center";
@@ -336,8 +360,15 @@
       });
     }
 
-    function getImageDataUrl() {
-      return canvas.toDataURL("image/jpeg", 0.9);
+    function getAiImageDataUrl() {
+      if (!currentImage) return "";
+      const maxDim = 512;
+      const scale = Math.min(1, maxDim / Math.max(currentImage.width, currentImage.height));
+      aiCanvas.width = Math.max(1, Math.round(currentImage.width * scale));
+      aiCanvas.height = Math.max(1, Math.round(currentImage.height * scale));
+      aiCtx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
+      aiCtx.drawImage(currentImage, 0, 0, aiCanvas.width, aiCanvas.height);
+      return aiCanvas.toDataURL("image/jpeg", 0.7);
     }
 
     async function requestCaption() {
@@ -351,8 +382,9 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            image_base64: getImageDataUrl(),
+            image_base64: getAiImageDataUrl(),
             mode: currentMode,
+            recent: captionHistory.slice(-15),
           }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -404,6 +436,14 @@
           requestCaption();
         }
       });
+    });
+
+    posBtn.addEventListener("click", () => {
+      if (!currentImage || !getCurrentCaption()) return;
+      captionPosition = captionPosition === "bottom" ? "top" : "bottom";
+      renderMeme();
+      updateButtons();
+      setStatus(captionPosition === "top" ? "Текст зверху" : "Текст знизу");
     });
 
     cameraBtn.addEventListener("click", () => cameraInput.click());
@@ -458,8 +498,32 @@
     });
 
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+
+      window.addEventListener("load", async () => {
+        try {
+          const registration = await navigator.serviceWorker.register("/sw.js");
+          registration.update().catch(() => {});
+
+          registration.addEventListener("updatefound", () => {
+            const newWorker = registration.installing;
+            if (!newWorker) return;
+
+            newWorker.addEventListener("statechange", () => {
+              if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                setStatus("Оновлюю застосунок...");
+                newWorker.postMessage({ type: "SKIP_WAITING" });
+              }
+            });
+          });
+        } catch (err) {
+          // Ігноруємо помилки реєстрації поза захищеним контекстом або в офлайні
+        }
       });
     }
   </script>

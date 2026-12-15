@@ -22,7 +22,7 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 DB_NAME = "memes.db"
 GEMINI_EXECUTOR = ThreadPoolExecutor(max_workers=2)
-GEMINI_TIMEOUT_SEC = 5.0
+GEMINI_TIMEOUT_SEC = 7.5
 MAX_GEMINI_RETRIES = 2
 
 ALLOWED_CAPTION_RE = re.compile(r"^[А-Яа-яІіЇїЄєҐґ0-9\s,.\-–—!?…:;()«»'’\"]+$")
@@ -106,20 +106,62 @@ ROAST_CAPTIONS = [
     ("КОЛИ В ГОЛОВІ ПОРОЖНЕЧА, А АМБІЦІЙ НА ТРИ РАЙОНИ", ""),
     ("ВИРАЗ ОБЛИЧЧЯ «ХТО ЗАМОВЛЯВ ЦЕЙ ПИЗДЕЦЬ, БО Я НЕ ПІДПИСУВАВ»", ""),
     ("МАКСИМАЛЬНА ВПЕВНЕНІСТЬ ЛЮДИНИ, ЯКА ЗНОВУ ВИГАДАЛА НОВИЙ ПРОЙОБ", ""),
-    ("КОЛИ НА ЛИЦІ НАПИСАНО: «НЕ ЧІПАЙ, БО БУДЕ ЩЕ ГІРШЕ»", ""),
+    ("КОЛИ НА ЛИЦІ НАПИСАНО: «ЩОЙНО ЗГАДАВ, ЩО ЗАБУВ ВИМКНУТИ ПРАСКУ»", ""),
     ("РЕЖИМ «Я ПРОСТО ПОСТОЯВ ПОРУЧ», АЛЕ ВИЙШОВ ГОЛОВНИМ ФІГУРАНТОМ", ""),
     ("ДИВИТЬСЯ ТАК, НІБИ ЩОЙНО ПОБАЧИВ ЦІННИК НА СВОЇ ЖЕ ПОМИЛКИ", ""),
     ("ПОГЛЯД «МЕНІ ВЖЕ ПОХУЙ», АЛЕ ПЛАН ПРОВАЛУ ВЖЕ В ДІЇ", ""),
-    ("КОЛИ ХОТІВ ЗРОБИТИ РІЗКИЙ ПОВОРОТ, АЛЕ ЗАЇХАВ У СТОПОВП", ""),
-    ("ЇБАЛО З ВИРАЗОМ «ТА Я Ж ПРОСТО НАТИСНУВ ОДНУ КНОПКУ»", ""),
+    ("КОЛИ ХОТІВ ЗРОБИТИ РІЗКИЙ ПОВОРОТ, АЛЕ ЗАЇХАВ У СТОВП", ""),
+    ("ВИРАЗ ОБЛИЧЧЯ «ХТО ЗАБРАВ ІНСТРУКЦІЮ ДО ЦЬОГО ЖИТТЯ?»", ""),
+    ("ПОГЛЯД «Я НЕ ЗНАЮ, ЯК МИ ДО ЦЬОГО ДОКОТИЛИСЬ, АЛЕ ПРОДОВЖУЄМ»", ""),
+    ("КОЛИ В ГОЛОВІ ОДИН ТАРГАН І ТОЙ НА МИЛИЦЯХ", ""),
+    ("ВИРАЗ ОБЛИЧЧЯ «ХТО ВИПУСТИВ ЦЕЙ ПИЗДЕЦЬ НА СВОБОДУ»", ""),
+    ("МАКСИМАЛЬНИЙ РІВЕНЬ САМООБМАНУ «ЗАРАЗ УСЕ СТАНЕ ЗАШИБІСЬ»", ""),
+    ("КОЛИ НА ПИЦІ НАПИСАНО: «НЕ ЧІПАЙ, БО ЗНОВУ БУДЕ КРОВ З ОЧЕЙ»", ""),
+    ("РЕЖИМ «Я ПРОСТО ХОТІВ ПОДИВИТИСЬ», АЛЕ ЗЛАМАВ УСЕ", ""),
+    ("ДИВИТЬСЯ ТАК, НІБИ ЩОЙНО ПОБАЧИВ СВОЇ ПЕРСПЕКТИВИ НА ПАПЕРІ", ""),
+    ("ПОГЛЯД «МЕНІ ПОХУЙ», АЛЕ ПЕЧІНКА ВЖЕ ПИШЕ ЗАЯВУ", ""),
+    ("КОЛИ ПЛАНУВАВ ЕПІЧНИЙ ВХІД, А ВИЙШОВ СПОТИКАЧ ОБ ПЛІНТУС", ""),
+    ("ПОГЛЯД «Я НЕ ЗЛАМАВ, Я ПРОСТО ПЕРЕВІРИВ НА МІЦНІСТЬ»", ""),
+    ("ПОГЛЯД ЛЮДИНИ, ЯКУ ВИГНАЛИ НАВІТЬ ЗІ СПИСКУ БЕЗНАДІЙНИХ", ""),
+    ("КОЛИ В ГОЛОВІ ПРОТЯГ, А В КАРМАНІ ТІЛЬКИ ПОВІТРЯ І ПИЗДЬОЖ", ""),
+    ("ВИРАЗ ОБЛИЧЧЯ «Я ПРОСРАВ УСЕ, ЩО МОЖНА БУЛО ПРОСРАТИ, І ЩЕ ЗАЙНЯВ»", ""),
+    ("МАКСИМАЛЬНА ВПЕВНЕНІСТЬ ПРИ ПОФІКСЕНОМУ МІЗКУ І НУЛЬОВОМУ ККД", ""),
+    ("КОЛИ НА ЛИЦІ ЧИТАЄТЬСЯ: «МЕНІ ПІЗДА, АЛЕ ВИ ПЕРШІ»", ""),
+    ("РЕЖИМ «Я НЕ ПРИ ДІЛАХ», КОЛИ ВЕСЬ ТРЕШ — ТВОЯ РУЧНА РОБОТА", ""),
+    ("ДИВИТЬСЯ ТАК, НІБИ ЩОЙНО ПОБАЧИВ СВОЄ МАЙБУТНЄ БЕЗ ПІДПІРКИ", ""),
+    ("ПОГЛЯД «СПОКІЙНИЙ ЯК УДАВ», А ВСЕРЕДИНІ ВЖЕ ПОЖЕЖА", ""),
+    ("КОЛИ ХОТІВ ЗРОБИТИ РІЗКИЙ ВИХІД, АЛЕ РОЗМАЗАВСЯ ПО СТІНІ", ""),
+    ("ОБЛИЧЧЯ «А ЩО, ТАК МОЖНА БУЛО НЕ РОБИТИ?»", ""),
+    ("ПОГЛЯД ЛЮДИНИ, ЯКІЙ ВЖЕ НАВІТЬ ПРОБЛЕМИ СПІВЧУВАЮТЬ", ""),
+    ("КОЛИ В ГОЛОВІ ПУСТЕЛЯ, А САМООЦІНКА НА РІВНІ КОСМІЧНОГО СМІТТЯ", ""),
+    ("ВИРАЗ ОБЛИЧЧЯ «Я ЗРОБИВ ХУЙНЮ, АЛЕ ВІДПОВІДАЛЬНІСТЬ ПЕРЕКЛАВ НА ВІТЕР»", ""),
+    ("ЕТАЛОННЕ ЇБАЛО З СЕРІЇ «МЕНІ ПОХУЙ, Я ВЖЕ ЗДОХ ВНУТРІ»", ""),
+    ("КОЛИ НА ЛИЦІ НАПИСАНО: «ЗАРАЗ ВИБУХНЕ, АЛЕ Я РОБЛЮ ВИГЛЯД, ЩО ВСЕ ОКЕЙ»", ""),
+    ("РЕЖИМ «Я ПРОСТО СПОСТЕРІГАЧ», КОЛИ ПІД ТВОЇМИ НОГАМИ ГОРИТЬ ПІДЛОГА", ""),
+    ("ДИВИТЬСЯ ТАК, НІБИ ЩОЙНО ПОБАЧИВ РЕАЛЬНУ ЦІНУ СВОЇХ ПОНТІВ", ""),
+    ("ПОГЛЯД «ТРИМАЮ УДАР», ХОЧА НЕРВОВА СИСТЕМА ВЖЕ В РЕАНІМАЦІЇ", ""),
+    ("КОЛИ ХОТІВ ЗРОБИТИ ПРАВИЛЬНИЙ ВИБІР, АЛЕ ОБРАВ ПОВНИЙ ТРЕШ", ""),
+    ("РЕЖИМ «Я ДИВЛЮСЯ В МАЙБУТНЄ, А ТАМ ТЕМРЯВА»", ""),
+    ("ПОГЛЯД «УСЕ ПІД КОНТРОЛЕМ», АЛЕ ТАЙМЕР ДО ВИБУХУ ВЖЕ ЦОКАЄ", ""),
+    ("КОЛИ В ГОЛОВІ ВІТЕР ГУЛЯЄ, А САМООЦІНКА КРИЧИТЬ «Я ЦАР»", ""),
+    ("ВИРАЗ ОБЛИЧЧЯ «Я ЗНОВУ ПЕРЕПЛУТАВ РОЗУМ ЗІ СПОНТАННІСТЮ»", ""),
+    ("МАКСИМАЛЬНИЙ ПОФІГ ЛЮДИНИ, ЯКА ВЖЕ ПРОСРАЛА НАВІТЬ РЕЗЕРВ", ""),
+    ("КОЛИ НА ЛИЦІ НАПИСАНО: «МЕНІ ВЖЕ СТРАШНО ВІД ВЛАСНИХ ІДЕЙ»", ""),
+    ("РЕЖИМ «Я НЕ ПРИ ДІЛАХ», ХОЧА ПОЖЕЖУ РОЗДУВАВ САМ", ""),
+    ("ДИВИТЬСЯ ТАК, НІБИ ЩОЙНО ПОБАЧИВ СВОЇ МАРНІ НАДІЇ", ""),
+    ("ПОГЛЯД «Я ВСЕ РОЗУМІЮ», АЛЕ РОБЛЮ РОВНО НАВПАКИ", ""),
+    ("КОЛИ ХОТІВ ЗРОБИТИ РІЗКИЙ СТАРТ, АЛЕ ЗАГЛУХ НА МІСЦІ", ""),
+    ("ПОГЛЯД «Я НЕ ЗЛАМАВ, Я ПРОСТО ПЕРЕВІРИВ МЕЖУ ТЕРПІННЯ»", ""),
 ]
 
 FACE_INDICES = {
     13, 14, 15, 17, 19, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 37, 38, 40,
-    41, 43, 45, 47, 48, 50,
+    41, 43, 45, 47, 48, 50, 51, 53, 55, 57, 58, 60, 61, 63, 65, 67, 68, 70,
+    71, 73, 75, 77, 78, 80, 81, 83, 85, 87, 88, 90,
 }
 ABSURD_INDICES = {
-    15, 16, 18, 21, 27, 34, 39, 40, 42, 46, 49,
+    15, 16, 18, 21, 27, 34, 39, 40, 42, 46, 49, 51, 52, 54, 56, 59, 60, 61,
+    62, 64, 66, 69, 70, 71, 72, 74, 76, 79, 80, 81, 82, 84, 86, 89, 90,
 }
 
 
@@ -184,11 +226,36 @@ def _remember_caption(top: str, bottom: str) -> None:
             _recent_texts.pop(0)
 
 
-def pick_roast(mode: str = "hard") -> tuple[str, str]:
+def _get_avoid_list(extra_recent: list[str] | None = None) -> list[str]:
+    merged: list[str] = []
+    for item in (extra_recent or [])[-15:]:
+        cleaned = _clean_caption_text(item).upper()
+        if cleaned and cleaned not in merged:
+            merged.append(cleaned)
+    for item in _recent_texts[-15:]:
+        if item and item not in merged:
+            merged.append(item)
+    return merged[-15:]
+
+
+def pick_roast(mode: str = "hard", extra_recent: list[str] | None = None) -> tuple[str, str]:
     key = mode if mode in _decks else "hard"
+    avoid_set = {x.upper() for x in (extra_recent or []) if x}
     if not _decks[key]:
         _refill_mode_deck(key)
-    chosen = _decks[key].pop()
+
+    chosen = None
+    for idx in range(len(_decks[key]) - 1, -1, -1):
+        candidate_text = _merge_single_caption(_decks[key][idx][0], _decks[key][idx][1]).upper()
+        if candidate_text not in avoid_set and candidate_text not in _recent_texts[-10:]:
+            chosen = _decks[key].pop(idx)
+            break
+
+    if chosen is None:
+        if not _decks[key]:
+            _refill_mode_deck(key)
+        chosen = _decks[key].pop()
+
     single = _merge_single_caption(chosen[0], chosen[1])
     _remember_caption(single, "")
     return single, ""
@@ -205,6 +272,7 @@ def _decode_base64_image(data_url_or_b64: str) -> bytes:
 class ImagePayload(BaseModel):
     image_base64: str
     mode: str = "hard"
+    recent: list[str] = []
 
 
 class MemeSavePayload(BaseModel):
@@ -213,14 +281,20 @@ class MemeSavePayload(BaseModel):
     bottom_text: str = ""
 
 
-def _call_gemini_roast(image_base64: str, api_key: str, mode: str) -> tuple[str, str] | None:
+def _call_gemini_roast(
+    image_base64: str,
+    api_key: str,
+    mode: str,
+    extra_recent: list[str] | None = None,
+) -> tuple[str, str] | None:
     img_bytes = _decode_base64_image(image_base64)
     image = Image.open(BytesIO(img_bytes))
     client = genai.Client(api_key=api_key)
     style_instruction = MODE_PROMPTS.get(mode, MODE_PROMPTS["hard"])
+    avoid_items = _get_avoid_list(extra_recent)
 
     for attempt in range(MAX_GEMINI_RETRIES):
-        avoid_list = "\n".join(f"- {item}" for item in _recent_texts[-15:])
+        avoid_list = "\n".join(f"- {item}" for item in avoid_items)
         strict_lang_note = (
             " УВАГА: попередній варіант містив сторонні символи або латиницю. "
             "Пиши ВИКЛЮЧНО українською кирилицею без жодної англійської літери чи дивного символу."
@@ -252,18 +326,22 @@ def _call_gemini_roast(image_base64: str, api_key: str, mode: str) -> tuple[str,
             print(f"Gemini спроба {attempt + 1}: підпис відхилено фільтром мови/символів: {single_text!r}")
             continue
         combined = single_text.upper()
-        if combined not in _recent_texts:
+        if combined not in avoid_items:
             _remember_caption(single_text, "")
             return single_text, ""
     return None
 
 
-def generate_roast_caption(image_base64: str, mode: str = "hard") -> tuple[str, str, str]:
-    top, bot = pick_roast(mode)
+def generate_roast_caption(
+    image_base64: str,
+    mode: str = "hard",
+    extra_recent: list[str] | None = None,
+) -> tuple[str, str, str]:
+    top, bot = pick_roast(mode, extra_recent)
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key:
-        future = GEMINI_EXECUTOR.submit(_call_gemini_roast, image_base64, api_key, mode)
+        future = GEMINI_EXECUTOR.submit(_call_gemini_roast, image_base64, api_key, mode, extra_recent)
         try:
             ai_result = future.result(timeout=GEMINI_TIMEOUT_SEC)
             if ai_result:
@@ -301,7 +379,8 @@ def icon():
 
 @app.post("/api/suggest-text")
 def suggest_text(payload: ImagePayload):
-    top, bottom, source = generate_roast_caption(payload.image_base64, payload.mode)
+    top, bottom, source = generate_roast_caption(payload.image_base64, payload.mode, payload.recent)
+    print(f"[MEME] mode={payload.mode} source={source} text={top!r}", flush=True)
     return {"top": top, "bottom": bottom, "source": source}
 
 
