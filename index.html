@@ -317,7 +317,7 @@
     <div class="stage" id="stageBox">
       <div id="emptyHint" class="empty-hint">
         <div class="big-ico">📸</div>
-        <div>Зроби кадр камерою або обери фото з галереї — обличчя автоматично стане в шаблон</div>
+        <div>Зроби кадр камерою або обери фото — виріжу обличчя без зайвого фону та піджену під мем</div>
       </div>
       <canvas id="memeCanvas"></canvas>
       <div class="zoom-bar" id="zoomBar">
@@ -356,6 +356,8 @@
     const ctx = canvas.getContext("2d");
     const aiCanvas = document.createElement("canvas");
     const aiCtx = aiCanvas.getContext("2d");
+    const cutCanvas = document.createElement("canvas");
+    const cutCtx = cutCanvas.getContext("2d");
 
     const stageBox = document.getElementById("stageBox");
     const emptyHint = document.getElementById("emptyHint");
@@ -387,9 +389,9 @@
     let historyIndex = -1;
     let isGenerating = false;
 
-    let faceZoom = 1.25;
+    let faceZoom = 1.45;
     let faceOffsetX = 0;
-    let faceOffsetY = -0.04;
+    let faceOffsetY = 0;
     let isDragging = false;
     let dragStartX = 0;
     let dragStartY = 0;
@@ -465,58 +467,89 @@
       return null;
     }
 
-    function drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, shape = "circle") {
-      ctx.save();
-      ctx.beginPath();
-      if (shape === "circle") {
-        const r = Math.min(boxW, boxH) / 2;
-        ctx.arc(boxX + boxW / 2, boxY + boxH / 2, r, 0, Math.PI * 2);
-      } else if (shape === "oval") {
-        ctx.ellipse(boxX + boxW / 2, boxY + boxH / 2, boxW / 2, boxH / 2, 0, 0, Math.PI * 2);
-      } else {
-        ctx.roundRect(boxX, boxY, boxW, boxH, Math.min(28, boxW * 0.14));
+    function sampleTemplateTone(boxX, boxY, boxW, boxH) {
+      try {
+        const sx = Math.max(0, Math.min(canvas.width - 1, Math.round(boxX + boxW * 0.25)));
+        const sy = Math.max(0, Math.min(canvas.height - 1, Math.round(boxY + boxH * 0.25)));
+        const sw = Math.max(4, Math.min(canvas.width - sx, Math.round(boxW * 0.5)));
+        const sh = Math.max(4, Math.min(canvas.height - sy, Math.round(boxH * 0.5)));
+        const data = ctx.getImageData(sx, sy, sw, sh).data;
+        let sumLuma = 0;
+        let count = 0;
+        for (let i = 0; i < data.length; i += 16) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          sumLuma += 0.299 * r + 0.587 * g + 0.114 * b;
+          count++;
+        }
+        const avgLuma = count ? sumLuma / count : 140;
+        const brightness = Math.max(0.76, Math.min(1.22, avgLuma / 145));
+        return { brightness };
+      } catch (err) {
+        return { brightness: 1 };
       }
-      ctx.clip();
+    }
+
+    function buildCutoutFaceCanvas(boxW, boxH, tone) {
+      const w = Math.max(64, Math.round(boxW));
+      const h = Math.max(64, Math.round(boxH));
+      cutCanvas.width = w;
+      cutCanvas.height = h;
+      cutCtx.clearRect(0, 0, w, h);
 
       const imgRatio = currentImage.width / currentImage.height;
-      const boxRatio = boxW / boxH;
+      const boxRatio = w / h;
       let drawW, drawH;
 
       if (imgRatio > boxRatio) {
-        drawH = boxH * faceZoom;
+        drawH = h * faceZoom;
         drawW = drawH * imgRatio;
       } else {
-        drawW = boxW * faceZoom;
+        drawW = w * faceZoom;
         drawH = drawW / imgRatio;
       }
 
-      const cx = boxX + boxW / 2 + faceOffsetX * boxW;
-      const cy = boxY + boxH / 2 + faceOffsetY * boxH;
+      const cx = w / 2 + faceOffsetX * w;
+      const cy = h / 2 + faceOffsetY * h;
       const leftX = cx - drawW / 2;
       const topY = cy - drawH / 2;
 
-      ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
+      cutCtx.save();
+      cutCtx.filter = `contrast(1.08) saturate(1.08) brightness(${tone.brightness.toFixed(2)})`;
+      cutCtx.drawImage(currentImage, leftX, topY, drawW, drawH);
+      cutCtx.restore();
+
+      cutCtx.save();
+      cutCtx.globalCompositeOperation = "destination-in";
+      const rx = w * 0.44;
+      const ry = h * 0.48;
+      const grad = cutCtx.createRadialGradient(
+        w / 2,
+        h / 2,
+        Math.min(rx, ry) * 0.42,
+        w / 2,
+        h / 2,
+        Math.max(rx, ry)
+      );
+      grad.addColorStop(0, "rgba(0, 0, 0, 1)");
+      grad.addColorStop(0.72, "rgba(0, 0, 0, 0.92)");
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      cutCtx.fillStyle = grad;
+      cutCtx.beginPath();
+      cutCtx.ellipse(w / 2, h / 2, rx, ry, 0, 0, Math.PI * 2);
+      cutCtx.fill();
+      cutCtx.restore();
+
+      return cutCanvas;
+    }
+
+    function drawFaceIntoSlot(boxX, boxY, boxW, boxH) {
+      const tone = sampleTemplateTone(boxX, boxY, boxW, boxH);
+      const cutout = buildCutoutFaceCanvas(boxW, boxH, tone);
 
       ctx.save();
-      ctx.globalAlpha = 0.25;
-      ctx.translate(cx * 2, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
-      ctx.restore();
-
-      const edgeGrad = ctx.createRadialGradient(
-        boxX + boxW / 2,
-        boxY + boxH / 2,
-        Math.min(boxW, boxH) * 0.34,
-        boxX + boxW / 2,
-        boxY + boxH / 2,
-        Math.max(boxW, boxH) * 0.52
-      );
-      edgeGrad.addColorStop(0, "rgba(0,0,0,0)");
-      edgeGrad.addColorStop(1, "rgba(0,0,0,0.42)");
-      ctx.fillStyle = edgeGrad;
-      ctx.fillRect(boxX, boxY, boxW, boxH);
-
+      ctx.drawImage(cutout, boxX, boxY, boxW, boxH);
       ctx.restore();
     }
 
@@ -553,25 +586,19 @@
       canvas.height = H;
       ctx.clearRect(0, 0, W, H);
 
-      const boxX = Math.round((tpl.x ?? 0.3) * W);
-      const boxY = Math.round((tpl.y ?? 0.14) * H);
-      const boxW = Math.round((tpl.w ?? 0.28) * W);
-      const boxH = Math.round((tpl.h ?? 0.28) * H);
-
-      if (tpl.overlay_on_top) {
-        drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, tpl.shape || "circle");
-        if (tplImg) {
-          ctx.drawImage(tplImg, 0, 0, W, H);
-        }
+      if (tplImg) {
+        ctx.drawImage(tplImg, 0, 0, W, H);
       } else {
-        if (tplImg) {
-          ctx.drawImage(tplImg, 0, 0, W, H);
-        } else {
-          ctx.fillStyle = "#18181b";
-          ctx.fillRect(0, 0, W, H);
-        }
-        drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, tpl.shape || "circle");
+        ctx.fillStyle = "#18181b";
+        ctx.fillRect(0, 0, W, H);
       }
+
+      const boxX = Math.round((tpl.x ?? 0.34) * W);
+      const boxY = Math.round((tpl.y ?? 0.14) * H);
+      const boxW = Math.round((tpl.w ?? 0.26) * W);
+      const boxH = Math.round((tpl.h ?? 0.26) * H);
+
+      drawFaceIntoSlot(boxX, boxY, boxW, boxH);
 
       const caption = (getCurrentCaption() || tpl.caption || "").trim();
       if (caption) {
@@ -693,7 +720,7 @@
         renderMeme();
         isGenerating = false;
         updateButtons();
-        setStatus(`Мем: ${imageTemplates[templateIndex].name} • тягни фото пальцем`);
+        setStatus(`Мем: ${imageTemplates[templateIndex].name} • тягни обличчя пальцем`);
         return;
       }
 
@@ -703,7 +730,7 @@
         isGenerating = false;
         updateButtons();
         if (imageTemplates.length) {
-          setStatus(`Мем: ${imageTemplates[templateIndex].name} • тягни фото пальцем`);
+          setStatus(`Мем: ${imageTemplates[templateIndex].name} • тягни обличчя пальцем`);
         }
         return;
       }
@@ -750,9 +777,9 @@
           currentImage = img;
           captionHistory = [];
           historyIndex = -1;
-          faceZoom = 1.25;
+          faceZoom = 1.45;
           faceOffsetX = 0;
-          faceOffsetY = -0.04;
+          faceOffsetY = 0;
           emptyHint.style.display = "none";
           if (!imageTemplates.length && currentMode === "template") {
             await loadTemplateList();
@@ -777,12 +804,12 @@
 
     window.addEventListener("pointermove", (e) => {
       if (!isDragging || !currentImage || currentMode !== "template") return;
-      const dx = (e.clientX - dragStartX) / Math.max(200, stageBox.clientWidth);
-      const dy = (e.clientY - dragStartY) / Math.max(200, stageBox.clientHeight);
+      const dx = (e.clientX - dragStartX) / Math.max(160, stageBox.clientWidth * 0.5);
+      const dy = (e.clientY - dragStartY) / Math.max(160, stageBox.clientHeight * 0.5);
       dragStartX = e.clientX;
       dragStartY = e.clientY;
-      faceOffsetX = Math.max(-0.8, Math.min(0.8, faceOffsetX + dx));
-      faceOffsetY = Math.max(-0.8, Math.min(0.8, faceOffsetY + dy));
+      faceOffsetX = Math.max(-1.2, Math.min(1.2, faceOffsetX + dx));
+      faceOffsetY = Math.max(-1.2, Math.min(1.2, faceOffsetY + dy));
       renderMeme();
     });
 
@@ -791,19 +818,19 @@
     });
 
     zoomInBtn.addEventListener("click", () => {
-      faceZoom = Math.min(2.8, +(faceZoom + 0.15).toFixed(2));
+      faceZoom = Math.min(3.2, +(faceZoom + 0.18).toFixed(2));
       renderMeme();
     });
 
     zoomOutBtn.addEventListener("click", () => {
-      faceZoom = Math.max(0.8, +(faceZoom - 0.15).toFixed(2));
+      faceZoom = Math.max(0.9, +(faceZoom - 0.18).toFixed(2));
       renderMeme();
     });
 
     resetCropBtn.addEventListener("click", () => {
-      faceZoom = 1.25;
+      faceZoom = 1.45;
       faceOffsetX = 0;
-      faceOffsetY = -0.04;
+      faceOffsetY = 0;
       renderMeme();
     });
 
