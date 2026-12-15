@@ -315,7 +315,6 @@
     let historyIndex = -1;
     let isGenerating = false;
 
-    // Симетричне позиціонування обличчя всередині слоту готового мему
     let faceZoom = 1.25;
     let faceOffsetX = 0;
     let faceOffsetY = -0.04;
@@ -403,7 +402,7 @@
       } else if (shape === "oval") {
         ctx.ellipse(boxX + boxW / 2, boxY + boxH / 2, boxW / 2, boxH / 2, 0, 0, Math.PI * 2);
       } else {
-        ctx.rect(boxX, boxY, boxW, boxH);
+        ctx.roundRect(boxX, boxY, boxW, boxH, Math.min(28, boxW * 0.14));
       }
       ctx.clip();
 
@@ -426,7 +425,6 @@
 
       ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
 
-      // Симетрична стабілізація центральної осі обличчя
       ctx.save();
       ctx.globalAlpha = 0.25;
       ctx.translate(cx * 2, 0);
@@ -434,7 +432,40 @@
       ctx.drawImage(currentImage, leftX, topY, drawW, drawH);
       ctx.restore();
 
+      // Плавне затемнення по краях слоту, щоб вріз не різав око як наклейка
+      const edgeGrad = ctx.createRadialGradient(
+        boxX + boxW / 2,
+        boxY + boxH / 2,
+        Math.min(boxW, boxH) * 0.34,
+        boxX + boxW / 2,
+        boxY + boxH / 2,
+        Math.max(boxW, boxH) * 0.52
+      );
+      edgeGrad.addColorStop(0, "rgba(0,0,0,0)");
+      edgeGrad.addColorStop(1, "rgba(0,0,0,0.42)");
+      ctx.fillStyle = edgeGrad;
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+
       ctx.restore();
+    }
+
+    function wrapLines(text, maxWidth, fontSize) {
+      ctx.font = getMemeFont(fontSize);
+      const words = text.toUpperCase().split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = "";
+
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (ctx.measureText(candidate).width <= maxWidth) {
+          line = candidate;
+        } else {
+          if (line) lines.push(line);
+          line = word;
+        }
+      }
+      if (line) lines.push(line);
+      return lines;
     }
 
     function renderImageTemplateMeme() {
@@ -470,25 +501,41 @@
         }
         drawSymmetricFaceIntoSlot(boxX, boxY, boxW, boxH, tpl.shape || "circle");
       }
-    }
 
-    function wrapLines(text, maxWidth, fontSize) {
-      ctx.font = getMemeFont(fontSize);
-      const words = text.toUpperCase().split(/\s+/).filter(Boolean);
-      const lines = [];
-      let line = "";
+      const caption = (getCurrentCaption() || tpl.caption || "").trim();
+      if (caption) {
+        const paddingX = Math.round(W * 0.06);
+        const maxWidth = W - paddingX * 2;
+        let fontSize = Math.max(20, Math.round(W * 0.044));
+        let lines = wrapLines(caption, maxWidth, fontSize);
 
-      for (const word of words) {
-        const candidate = line ? `${line} ${word}` : word;
-        if (ctx.measureText(candidate).width <= maxWidth) {
-          line = candidate;
-        } else {
-          if (line) lines.push(line);
-          line = word;
+        while (lines.length > 4 && fontSize > 16) {
+          fontSize -= 2;
+          lines = wrapLines(caption, maxWidth, fontSize);
         }
+
+        const lineHeight = Math.round(fontSize * 1.24);
+        const totalHeight = lines.length * lineHeight;
+        const marginY = Math.max(18, Math.round(H * 0.04));
+        const startY = captionPosition === "top"
+          ? marginY + lineHeight * 0.85
+          : H - marginY - totalHeight + lineHeight * 0.8;
+
+        ctx.font = getMemeFont(fontSize);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.16));
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.95)";
+        ctx.fillStyle = "#ffffff";
+
+        lines.forEach((line, idx) => {
+          const y = startY + idx * lineHeight;
+          const x = W / 2;
+          ctx.strokeText(line, x, y);
+          ctx.fillText(line, x, y);
+        });
       }
-      if (line) lines.push(line);
-      return lines;
     }
 
     function renderClassicMeme(caption) {
@@ -569,19 +616,23 @@
 
       if (rotateTemplate && currentMode === "template" && imageTemplates.length) {
         templateIndex = (templateIndex + 1) % imageTemplates.length;
+        captionHistory = [];
+        historyIndex = -1;
+        await ensureMemeFontLoaded();
         renderMeme();
         isGenerating = false;
         updateButtons();
-        setStatus(`Мем: ${imageTemplates[templateIndex].name} • рухай фото пальцем`);
+        setStatus(`Мем: ${imageTemplates[templateIndex].name} • тягни фото пальцем`);
         return;
       }
 
       if (currentMode === "template") {
+        await ensureMemeFontLoaded();
         renderMeme();
         isGenerating = false;
         updateButtons();
         if (imageTemplates.length) {
-          setStatus(`Мем: ${imageTemplates[templateIndex].name} • рухай фото пальцем`);
+          setStatus(`Мем: ${imageTemplates[templateIndex].name} • тягни фото пальцем`);
         }
         return;
       }
@@ -659,8 +710,8 @@
       const dy = (e.clientY - dragStartY) / Math.max(200, stageBox.clientHeight);
       dragStartX = e.clientX;
       dragStartY = e.clientY;
-      faceOffsetX = Math.max(-0.6, Math.min(0.6, faceOffsetX + dx));
-      faceOffsetY = Math.max(-0.6, Math.min(0.6, faceOffsetY + dy));
+      faceOffsetX = Math.max(-0.8, Math.min(0.8, faceOffsetX + dx));
+      faceOffsetY = Math.max(-0.8, Math.min(0.8, faceOffsetY + dy));
       renderMeme();
     });
 
@@ -708,6 +759,9 @@
       if (!currentImage) return;
       if (currentMode === "template" && imageTemplates.length) {
         templateIndex = (templateIndex + 1) % imageTemplates.length;
+        captionHistory = [];
+        historyIndex = -1;
+        await ensureMemeFontLoaded();
         renderMeme();
         updateButtons();
         setStatus(`Мем: ${imageTemplates[templateIndex].name}`);
