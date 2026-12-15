@@ -6,21 +6,15 @@ import json
 import os
 import random
 import re
-import sqlite3
-import uuid
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from google import genai
 from google.genai import types
 from PIL import Image
 from pydantic import BaseModel
 
 app = FastAPI()
-os.makedirs("uploads", exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
-DB_NAME = "memes.db"
 GEMINI_EXECUTOR = ThreadPoolExecutor(max_workers=2)
 GEMINI_TIMEOUT_SEC = 7.5
 MAX_GEMINI_RETRIES = 2
@@ -43,22 +37,6 @@ MODE_PROMPTS = {
         "Неочікувані паралелі, жорсткий сленг, різкі панчі та повний треш без нудної води."
     ),
 }
-
-
-def init_db():
-    with sqlite3.connect(DB_NAME) as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS memes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                image_url TEXT NOT NULL,
-                top_text TEXT,
-                bottom_text TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-
-
-init_db()
 
 ROAST_CAPTIONS = [
     ("ХУЙНЯ СТАЄТЬСЯ, ЗВИКАЙ", ""),
@@ -275,12 +253,6 @@ class ImagePayload(BaseModel):
     recent: list[str] = []
 
 
-class MemeSavePayload(BaseModel):
-    image_base64: str
-    top_text: str = ""
-    bottom_text: str = ""
-
-
 def _call_gemini_roast(
     image_base64: str,
     api_key: str,
@@ -382,54 +354,6 @@ def suggest_text(payload: ImagePayload):
     top, bottom, source = generate_roast_caption(payload.image_base64, payload.mode, payload.recent)
     print(f"[MEME] mode={payload.mode} source={source} text={top!r}", flush=True)
     return {"top": top, "bottom": bottom, "source": source}
-
-
-@app.post("/api/memes")
-def save_meme(data: MemeSavePayload):
-    img_bytes = _decode_base64_image(data.image_base64)
-    filename = f"uploads/{uuid.uuid4().hex}.jpg"
-
-    with open(filename, "wb") as f:
-        f.write(img_bytes)
-
-    with sqlite3.connect(DB_NAME) as conn:
-        conn.execute(
-            "INSERT INTO memes (image_url, top_text, bottom_text) VALUES (?, ?, ?)",
-            (f"/{filename}", data.top_text, data.bottom_text),
-        )
-        conn.commit()
-
-    return {"status": "ok", "url": f"/{filename}"}
-
-
-@app.get("/api/memes")
-def get_memes():
-    with sqlite3.connect(DB_NAME) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute("SELECT * FROM memes ORDER BY id DESC").fetchall()
-        return [dict(row) for row in rows]
-
-
-@app.delete("/api/memes/{meme_id}")
-def delete_meme(meme_id: int):
-    with sqlite3.connect(DB_NAME) as conn:
-        conn.row_factory = sqlite3.Row
-        row = conn.execute("SELECT * FROM memes WHERE id = ?", (meme_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Мем не знайдено")
-
-        image_url = row["image_url"]
-        conn.execute("DELETE FROM memes WHERE id = ?", (meme_id,))
-        conn.commit()
-
-    rel_path = image_url.lstrip("/")
-    if rel_path.startswith("uploads/") and os.path.exists(rel_path):
-        try:
-            os.remove(rel_path)
-        except OSError:
-            pass
-
-    return {"status": "deleted", "id": meme_id}
 
 
 @app.get("/health")
