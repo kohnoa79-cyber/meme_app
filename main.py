@@ -1,4 +1,4 @@
-﻿import base64
+import base64
 import io
 import os
 from pathlib import Path
@@ -61,36 +61,19 @@ def health():
     }
 
 
-@app.get("/api/templates")
+@app.get('/api/templates')
 def get_templates():
-    tpl_json = TEMPLATES_DIR / "templates.json"
+    import json
+    tpl_json = TEMPLATES_DIR / 'templates.json'
     items = []
     if tpl_json.exists():
-        import json
-        try:
-            raw_list = json.loads(tpl_json.read_text(encoding="utf-8"))
-            if isinstance(raw_list, list):
-                for idx, entry in enumerate(raw_list):
-                    fname = entry.get("file") or entry.get("filename") or ""
-                    if not fname:
-                        continue
-                    items.append({
-                        "id": entry.get("id") or f"tpl_{idx}",
-                        "name": entry.get("name") or fname,
-                        "url": f"/templates/{fname}",
-                        "x": entry.get("x", 0.34),
-                        "y": entry.get("y", 0.14),
-                        "w": entry.get("w", 0.26),
-                        "h": entry.get("h", 0.26),
-                        "shape": entry.get("shape", "circle"),
-                        "overlay_on_top": bool(entry.get("overlay_on_top", False)),
-                        "caption": entry.get("caption", ""),
-                    })
-        except Exception:
-            pass
-    return {"templates": items}
-
-
+        raw_list = json.loads(tpl_json.read_text(encoding='utf-8-sig'))
+        for idx, entry in enumerate(raw_list):
+            if not isinstance(entry, dict): continue
+            fname = entry.get('file') or entry.get('filename') or ''
+            if not fname: continue
+            items.append({'id': entry.get('id') or f'tpl_{idx}', 'name': entry.get('name') or fname, 'url': f'/templates/{fname}', 'x': entry.get('x', 0.34), 'y': entry.get('y', 0.14), 'w': entry.get('w', 0.26), 'h': entry.get('h', 0.26), 'shape': entry.get('shape', 'circle'), 'overlay_on_top': entry.get('overlay_on_top', False), 'caption': entry.get('caption', '')})
+    return {'templates': items}
 @app.post("/api/cutout-face")
 def cutout_face(req: CutoutRequest):
     if Image is None:
