@@ -99,6 +99,37 @@ def cutout_face(req: CutoutRequest):
         raise HTTPException(status_code=400, detail=f"Cutout failed: {exc}")
 
 
+@app.post("/api/suggest-text")
+async def suggest_text(payload: dict):
+    import os, random
+    template_name = str(payload.get("template_name") or payload.get("template") or "").strip() or "універсальний мем"
+    recent = payload.get("recent") or []
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
+    fallbacks = [
+        "Коли план був ідеальний, а потім почалася реальність.",
+        "Я просто хотів швидко на 5 хвилин і піти спати.",
+        "Усе під контролем. Але це не точно.",
+        "Знову роблю вигляд, що так і було задумано.",
+        "План Б — це просто ще один спосіб понервуватись.",
+        "Коли зробив усе правильно, але результат усе одно смішний.",
+    ]
+    if api_key:
+        try:
+            from google import genai
+            client = genai.Client(api_key=api_key)
+            avoid = ", ".join(str(x) for x in recent[-10:]) if recent else "немає"
+            prompt = f"Напиши один короткий смішний мемний підпис українською мовою (до 10 слів). Шаблон/контекст: {template_name}. Не повторюй: {avoid}. Тільки сам текст без лапок."
+            resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            txt = (getattr(resp, "text", "") or "").strip().strip("'")
+            if txt:
+                return {"text": txt, "caption": txt}
+        except Exception as exc:
+            print("SUGGEST_TEXT_ERR:", exc)
+    pool = [x for x in fallbacks if x not in recent] or fallbacks
+    chosen = random.choice(pool)
+    return {"text": chosen, "caption": chosen}
+
+
 def _pil_to_jpeg_bytes(img: "Image.Image") -> bytes:
     buf = io.BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=85)
