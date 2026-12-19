@@ -738,13 +738,28 @@
       }
     }
 
-    function loadFile(file) {
+    function unmirrorImage(img) {
+      return new Promise((resolve) => {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        const cx = c.getContext("2d");
+        cx.translate(c.width, 0);
+        cx.scale(-1, 1);
+        cx.drawImage(img, 0, 0);
+        const fixed = new Image();
+        fixed.onload = () => resolve(fixed);
+        fixed.src = c.toDataURL("image/jpeg", 0.92);
+      });
+    }
+
+    function loadFile(file, isCamera = false) {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = async () => {
-          currentImage = img;
+          currentImage = isCamera ? await unmirrorImage(img) : img;
           cutoutImage = null;
           captionHistory = [];
           historyIndex = -1;
@@ -845,8 +860,8 @@
 
     cameraBtn.addEventListener("click", () => cameraInput.click());
     galleryBtn.addEventListener("click", () => galleryInput.click());
-    cameraInput.addEventListener("change", (e) => loadFile(e.target.files[0]));
-    galleryInput.addEventListener("change", (e) => loadFile(e.target.files[0]));
+    cameraInput.addEventListener("change", (e) => loadFile(e.target.files[0], true));
+    galleryInput.addEventListener("change", (e) => loadFile(e.target.files[0], false));
 
     rerollBtn.addEventListener("click", () => requestCaption(true));
 
