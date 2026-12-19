@@ -390,6 +390,8 @@
     let isCuttingOut = false;
     let currentMode = "roast";
     let captionPosition = "bottom";
+    const posToggleBtn = document.getElementById("posToggleBtn");
+if (posToggleBtn) { posToggleBtn.addEventListener("click", () => { captionPosition = captionPosition === "bottom" ? "top" : "bottom"; if (typeof syncPosBtn === "function") syncPosBtn(); if (typeof renderCanvas === "function") renderCanvas(); else if (typeof drawMeme === "function") drawMeme(); else if (typeof render === "function") render(); }); }
     let templateIndex = 0;
     let captionHistory = [];
     let historyIndex = -1;
