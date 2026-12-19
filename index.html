@@ -796,6 +796,7 @@
           renderMeme();
           updateButtons();
           await fetchServerCutout();
+          await requestCaption();
         };
         img.src = reader.result;
       };
