@@ -311,6 +311,9 @@
   .topbar, .header { gap: 8px !important; flex-wrap: nowrap !important; }
   .topbar h1, .header h1, .brand { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: clamp(16px, 4.6vw, 22px) !important; }
 </style>
+<style id="caption-pos-toggle-style">
+  #captionPosBtn { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+</style>
 </head>
 <body>
   <div class="app">
@@ -993,6 +996,67 @@
       triggerSuggest(true);
     }
   }, true);
+})();
+</script>
+<script id="caption-pos-toggle-script">
+(function(){
+  let pos = (window.captionPosition === "top") ? "top" : "bottom";
+  function syncBtn(btn){
+    if (!btn) return;
+    btn.dataset.pos = pos;
+    btn.textContent = pos === "top" ? "⬆️ Вгорі" : "⬇️ Знизу";
+    btn.title = pos === "top" ? "Підпис вгорі (натисни, щоб перенести вниз)" : "Підпис знизу (натисни, щоб перенести вгору)";
+  }
+  function redrawMeme(){
+    window.captionPosition = pos;
+    try { if (typeof captionPosition !== "undefined") captionPosition = pos; } catch(e){}
+    for (const fn of ["renderMeme", "drawMeme", "redraw", "renderCanvas", "updatePreview"]) {
+      try { if (typeof window[fn] === "function") { window[fn](); return; } } catch(e){}
+    }
+    const canvas = document.querySelector("canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const capEl = document.querySelector("#captionInput, textarea[name*=caption i], input[name*=caption i], .caption-text");
+    const text = (window.currentCaption || window.lastCaption || (capEl && capEl.value) || "").trim();
+    if (!ctx || !text) return;
+    const pad = Math.max(18, Math.round(canvas.width * 0.04));
+    const fontSize = Math.max(20, Math.round(canvas.width * 0.055));
+    ctx.save();
+    ctx.font = "900 " + fontSize + "px Impact, Arial Black, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = pos === "top" ? "top" : "bottom";
+    ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.14));
+    ctx.strokeStyle = "rgba(0,0,0,0.85)";
+    ctx.fillStyle = "#fff";
+    const y = pos === "top" ? pad : (canvas.height - pad);
+    ctx.strokeText(text, canvas.width / 2, y);
+    ctx.fillText(text, canvas.width / 2, y);
+    ctx.restore();
+  }
+  function ensureBtn(){
+    if (document.getElementById("captionPosBtn")) return;
+    const anchor = document.getElementById("suggestBtn") || document.querySelector("[data-suggest], #genBtn, .btn-suggest") || Array.from(document.querySelectorAll("button")).find(b => /новий підпис|згенерувати/i.test(b.textContent || ""));
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "captionPosBtn";
+    btn.className = "btn";
+    syncBtn(btn);
+    btn.addEventListener("click", () => {
+      pos = (pos === "top") ? "bottom" : "top";
+      syncBtn(btn);
+      redrawMeme();
+    });
+    if (anchor && anchor.parentElement) {
+      anchor.parentElement.appendChild(btn);
+    } else {
+      document.body.appendChild(btn);
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensureBtn);
+  } else {
+    ensureBtn();
+  }
 })();
 </script>
 </body>
