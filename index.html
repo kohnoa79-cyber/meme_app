@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
@@ -676,43 +676,6 @@
       aiCtx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
       aiCtx.drawImage(currentImage, 0, 0, aiCanvas.width, aiCanvas.height);
       return aiCanvas.toDataURL("image/jpeg", 0.8);
-    }
-
-    async function fetchServerCutout() {
-      if (!currentImage || isCuttingOut) return;
-      isCuttingOut = true;
-      updateButtons();
-      setStatus("Прибираю фон на сервері...");
-      try {
-        const res = await fetch("/api/cutout-face", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image_base64: getAiImageDataUrl() }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const cutImg = new Image();
-        cutImg.onload = () => {
-          cutoutImage = cutImg;
-          URL.revokeObjectURL(url);
-          isCuttingOut = false;
-          renderMeme();
-          updateButtons();
-          setStatus("Фото завантажено");
-        };
-        cutImg.onerror = () => {
-          URL.revokeObjectURL(url);
-          isCuttingOut = false;
-          updateButtons();
-          setStatus("Не вдалося завантажити виріз");
-        };
-        cutImg.src = url;
-      } catch (err) {
-        isCuttingOut = false;
-        updateButtons();
-        setStatus("Виріз на сервері недоступний — підставив оригінал");
-      }
     }
 
     async function requestCaption(rotateTemplate = false) {
