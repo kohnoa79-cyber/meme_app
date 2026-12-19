@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
@@ -699,7 +699,7 @@
           isCuttingOut = false;
           renderMeme();
           updateButtons();
-          setStatus("Фон прибрано • тягни обличчя пальцем");
+          setStatus("Фото завантажено");
         };
         cutImg.onerror = () => {
           URL.revokeObjectURL(url);
@@ -795,7 +795,6 @@
           await ensureMemeFontLoaded();
           renderMeme();
           updateButtons();
-          await fetchServerCutout();
           await requestCaption();
         };
         img.src = reader.result;
