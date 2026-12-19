@@ -136,10 +136,35 @@ async def suggest_text(payload: dict):
         from google import genai
         client = genai.Client(api_key=api_key)
         avoid = ", ".join(recent[-10:]) if recent else "немає"
-        prompt = f"Напиши один короткий смішний мемний підпис українською мовою (до 10 слів). Контекст: {template_name}. Не повторюй: {avoid}. Тільки сам текст без лапок."
+        mode_key = str(payload.get("mode") or template_name).strip().lower()
+        style_map = {
+            "hard": "Максимально жорсткий, зухвалий, саркастичний і відверто матюкливий мемний розйоб живою українською (доречний грубий мат, без моралі й цензури).",
+            "face": "Злий, уїдливий і гострий підкол по зовнішності/міміці з жорстким сленгом і матом у тему.",
+            "absurd": "Дурний, божевільний і абсурдний телегам-мем із несподіваним матом і сюрреалізмом.",
+        }
+        style_hint = style_map.get(mode_key, "Жорсткий, смішний і зухвалий мемний підпис живою українською з доречним сленгом і матом.")
+        prompt = (
+            f"Напиши один короткий мемний підпис українською (до 10 слів). "
+            f"Стиль: {style_hint} Контекст: {template_name}. "
+            f"Не повторюй: {avoid}. Тільки сам текст без лапок."
+        )
+        cfg = None
+        try:
+            from google.genai import types
+            cfg = types.GenerateContentConfig(
+                temperature=1.25,
+                safety_settings=[
+                    types.SafetySetting(category="HARM_CATEGORY_HARASSMENT", threshold="BLOCK_NONE"),
+                    types.SafetySetting(category="HARM_CATEGORY_HATE_SPEECH", threshold="BLOCK_NONE"),
+                    types.SafetySetting(category="HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold="BLOCK_NONE"),
+                    types.SafetySetting(category="HARM_CATEGORY_DANGEROUS_CONTENT", threshold="BLOCK_NONE"),
+                ],
+            )
+        except Exception:
+            cfg = None
         for model_name in ("gemini-3.5-flash-lite", "gemini-flash-latest"):
             try:
-                resp = client.models.generate_content(model=model_name, contents=prompt)
+                resp = client.models.generate_content(model=model_name, contents=prompt, config=cfg) if cfg else client.models.generate_content(model=model_name, contents=prompt)
                 txt = (getattr(resp, "text", "") or "").strip().strip(chr(34)).strip(chr(39))
                 if txt:
                     return txt
