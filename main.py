@@ -104,9 +104,9 @@ def cutout_face(req: CutoutRequest):
 
 @app.post("/api/suggest-text")
 async def suggest_text(payload: dict):
-    import os, random
+    import asyncio, os, random
     template_name = str(payload.get("template_name") or payload.get("template") or payload.get("mode") or "").strip() or "універсальний мем"
-    recent = payload.get("recent") or []
+    recent = [str(x).strip() for x in (payload.get("recent") or []) if str(x).strip()]
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
     fallbacks = [
         "Коли план був ідеальний, а потім почалася реальність.",
@@ -115,23 +115,44 @@ async def suggest_text(payload: dict):
         "Знову роблю вигляд, що так і було задумано.",
         "План Б — це просто ще один спосіб понервуватись.",
         "Коли зробив усе правильно, але результат усе одно смішний.",
+        "Це не баг, це фіча мого характеру.",
+        "Мозок вийшов з чату, залишився тільки автопілот.",
+        "Я не прокрастиную, я стратегічно відкладаю неминуче.",
+        "Коли легких шляхів не шукаєш, бо нудно.",
+        "Дорослішання — це коли радий новій губці для посуду.",
+        "Звучало як геніальна ідея рівно три секунди.",
+        "Очікування: легенда. Реальність: мем на вечір.",
+        "Тримаюся на каві, сарказмі та чесному слові.",
+        "Спокійно, я бачив таке на ютубі.",
+        "Зробив усе, що міг. Тепер хай всесвіт думає.",
+        "Не сьогодні, гравітаціє, не сьогодні.",
+        "Навіть мій будильник втратив у мене віру.",
+        "Ідеальний баланс між «пофіг» і «паніка».",
+        "Хто вигадав ранок — тому окремий котел.",
     ]
     def _pack(txt: str, source: str):
         return {"text": txt, "caption": txt, "top": txt, "bottom": "", "source": source}
+    def _call_ai() -> str:
+        from google import genai
+        client = genai.Client(api_key=api_key)
+        avoid = ", ".join(recent[-10:]) if recent else "немає"
+        prompt = f"Напиши один короткий смішний мемний підпис українською мовою (до 10 слів). Контекст: {template_name}. Не повторюй: {avoid}. Тільки сам текст без лапок."
+        for model_name in ("gemini-3.5-flash-lite", "gemini-flash-latest"):
+            try:
+                resp = client.models.generate_content(model=model_name, contents=prompt)
+                txt = (getattr(resp, "text", "") or "").strip().strip(chr(34)).strip(chr(39))
+                if txt:
+                    return txt
+            except Exception as exc:
+                print("SUGGEST_MODEL_ERR:", model_name, exc)
+        return ""
     if api_key:
         try:
-            from google import genai
-            client = genai.Client(api_key=api_key)
-            avoid = ", ".join(str(x) for x in recent[-10:]) if recent else "немає"
-            prompt = f"Напиши один короткий смішний мемний підпис українською мовою (до 10 слів). Контекст: {template_name}. Не повторюй: {avoid}. Тільки сам текст без лапок."
-            for model_name in ("gemini-3.5-flash-lite", "gemini-flash-latest"):
-                try:
-                    resp = client.models.generate_content(model=model_name, contents=prompt)
-                    txt = (getattr(resp, "text", "") or "").strip().strip(chr(34)).strip(chr(39))
-                    if txt:
-                        return _pack(txt, "ai")
-                except Exception as exc:
-                    print("SUGGEST_MODEL_ERR:", model_name, exc)
+            txt = await asyncio.wait_for(asyncio.to_thread(_call_ai), timeout=5.0)
+            if txt:
+                return _pack(txt, "ai")
+        except asyncio.TimeoutError:
+            print("SUGGEST_TEXT_TIMEOUT: falling back to deck")
         except Exception as exc:
             print("SUGGEST_TEXT_ERR:", exc)
     pool = [x for x in fallbacks if x not in recent] or fallbacks
