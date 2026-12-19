@@ -832,7 +832,7 @@
         updateButtons();
         if (currentImage) {
           renderMeme();
-          if (currentMode !== "template" && !getCurrentCaption()) {
+          if (currentMode !== "template" && currentImage && !isGenerating) {
             requestCaption(false);
           }
         }
