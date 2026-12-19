@@ -102,7 +102,7 @@ def cutout_face(req: CutoutRequest):
 @app.post("/api/suggest-text")
 async def suggest_text(payload: dict):
     import os, random
-    template_name = str(payload.get("template_name") or payload.get("template") or "").strip() or "універсальний мем"
+    template_name = str(payload.get("template_name") or payload.get("template") or payload.get("mode") or "").strip() or "універсальний мем"
     recent = payload.get("recent") or []
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
     fallbacks = [
@@ -113,23 +113,30 @@ async def suggest_text(payload: dict):
         "План Б — це просто ще один спосіб понервуватись.",
         "Коли зробив усе правильно, але результат усе одно смішний.",
     ]
+
+    def _pack(txt: str, source: str):
+        return {"text": txt, "caption": txt, "top": txt, "bottom": "", "source": source}
+
     if api_key:
         try:
             from google import genai
             client = genai.Client(api_key=api_key)
             avoid = ", ".join(str(x) for x in recent[-10:]) if recent else "немає"
-            prompt = f"Напиши один короткий смішний мемний підпис українською мовою (до 10 слів). Шаблон/контекст: {template_name}. Не повторюй: {avoid}. Тільки сам текст без лапок."
-            resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-            txt = (getattr(resp, "text", "") or "").strip().strip("'")
-            if txt:
-                return {"text": txt, "caption": txt}
+            prompt = f"Напиши один короткий смішний мемний підпис українською мовою (до 10 слів). Контекст: {template_name}. Не повторюй: {avoid}. Тільки сам текст без лапок."
+            for model_name in ("gemini-2.5-flash", "gemini-flash-latest"):
+                try:
+                    resp = client.models.generate_content(model=model_name, contents=prompt)
+                    txt = (getattr(resp, "text", "") or "").strip().strip('"').strip("'")
+                    if txt:
+                        return _pack(txt, "ai")
+                except Exception as exc:
+                    print("SUGGEST_MODEL_ERR:", model_name, exc)
         except Exception as exc:
             print("SUGGEST_TEXT_ERR:", exc)
+
     pool = [x for x in fallbacks if x not in recent] or fallbacks
     chosen = random.choice(pool)
-    return {"text": chosen, "caption": chosen}
-
-
+    return _pack(chosen, "fallback")
 def _pil_to_jpeg_bytes(img: "Image.Image") -> bytes:
     buf = io.BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=85)
