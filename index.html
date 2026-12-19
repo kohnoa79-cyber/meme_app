@@ -969,5 +969,31 @@
       });
     }
   </script>
+<script id="auto-caption-on-photo">
+(function(){
+  let busy = false, lastSig = "", timer = null;
+  function triggerSuggest(force){
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const btn = document.getElementById("suggestBtn") || document.querySelector("[data-suggest], #genBtn, .btn-suggest") || Array.from(document.querySelectorAll("button")).find(b => /новий підпис|згенерувати/i.test(b.textContent || ""));
+      if (!btn || btn.disabled || busy) return;
+      const img = document.querySelector("canvas, #previewImg, img.preview");
+      const sig = img ? (img.width + "x" + img.height + ":" + (document.querySelector(".mode-btn.active")?.dataset?.mode || "")) : String(Date.now());
+      if (!force && sig === lastSig) return;
+      lastSig = sig;
+      busy = true;
+      Promise.resolve().then(() => btn.click()).finally(() => { setTimeout(() => { busy = false; }, 1200); });
+    }, 250);
+  }
+  document.addEventListener("change", (e) => {
+    const el = e.target;
+    if (!el || el.type !== "file") return;
+    if (el.files && el.files.length > 0) {
+      lastSig = "";
+      triggerSuggest(true);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
