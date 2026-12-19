@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
@@ -299,6 +299,9 @@
       display: none;
     }
   </style>
+<style id="hide-tpl-btns">
+  button[data-mode="template"], [data-mode="template"], #posBtn { display: none !important; }
+</style>
 </head>
 <body>
   <div class="app">
@@ -382,7 +385,7 @@
     let currentImage = null;
     let cutoutImage = null;
     let isCuttingOut = false;
-    let currentMode = "template";
+    let currentMode = "roast";
     let captionPosition = "bottom";
     let templateIndex = 0;
     let captionHistory = [];
