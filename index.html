@@ -302,6 +302,15 @@
 <style id="hide-tpl-btns">
   button[data-mode="template"], [data-mode="template"], #posBtn { display: none !important; }
 </style>
+<style id="adapt-ui-layout">
+  .modes, .mode-tabs, [class*="mode"] { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; width: 100% !important; }
+  button[data-mode="template"], [data-mode="template"], #posBtn { display: none !important; width: 0 !important; padding: 0 !important; margin: 0 !important; }
+  .action-row, .controls-row, .caption-actions { display: flex !important; align-items: center !important; gap: 8px !important; width: 100% !important; }
+  .action-row > button:not([style*="display:none"]):not(#posBtn), .controls-row > button:not([style*="display:none"]):not(#posBtn) { flex: 1 1 auto !important; min-width: 0 !important; }
+  .action-row .btn-icon:first-child, .controls-row .btn-icon:first-child { flex: 0 0 52px !important; }
+  .topbar, .header { gap: 8px !important; flex-wrap: nowrap !important; }
+  .topbar h1, .header h1, .brand { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: clamp(16px, 4.6vw, 22px) !important; }
+</style>
 </head>
 <body>
   <div class="app">
