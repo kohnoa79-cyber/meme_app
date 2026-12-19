@@ -302,18 +302,8 @@
 <style id="hide-tpl-btns">
   button[data-mode="template"], [data-mode="template"], #posBtn { display: none !important; }
 </style>
-<style id="adapt-ui-layout">
-  .modes, .mode-tabs, [class*="mode"] { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; width: 100% !important; }
-  button[data-mode="template"], [data-mode="template"], #posBtn { display: none !important; width: 0 !important; padding: 0 !important; margin: 0 !important; }
-  .action-row, .controls-row, .caption-actions { display: flex !important; align-items: center !important; gap: 8px !important; width: 100% !important; }
-  .action-row > button:not([style*="display:none"]):not(#posBtn), .controls-row > button:not([style*="display:none"]):not(#posBtn) { flex: 1 1 auto !important; min-width: 0 !important; }
-  .action-row .btn-icon:first-child, .controls-row .btn-icon:first-child { flex: 0 0 52px !important; }
-  .topbar, .header { gap: 8px !important; flex-wrap: nowrap !important; }
-  .topbar h1, .header h1, .brand { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: clamp(16px, 4.6vw, 22px) !important; }
-</style>
-<style id="caption-pos-toggle-style">
-  #captionPosBtn { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-</style>
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=3">
+<link rel="apple-touch-icon" href="/icon-192.png?v=3">
 </head>
 <body>
   <div class="app">
@@ -972,92 +962,5 @@
       });
     }
   </script>
-<script id="auto-caption-on-photo">
-(function(){
-  let busy = false, lastSig = "", timer = null;
-  function triggerSuggest(force){
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      const btn = document.getElementById("suggestBtn") || document.querySelector("[data-suggest], #genBtn, .btn-suggest") || Array.from(document.querySelectorAll("button")).find(b => /новий підпис|згенерувати/i.test(b.textContent || ""));
-      if (!btn || btn.disabled || busy) return;
-      const img = document.querySelector("canvas, #previewImg, img.preview");
-      const sig = img ? (img.width + "x" + img.height + ":" + (document.querySelector(".mode-btn.active")?.dataset?.mode || "")) : String(Date.now());
-      if (!force && sig === lastSig) return;
-      lastSig = sig;
-      busy = true;
-      Promise.resolve().then(() => btn.click()).finally(() => { setTimeout(() => { busy = false; }, 1200); });
-    }, 250);
-  }
-  document.addEventListener("change", (e) => {
-    const el = e.target;
-    if (!el || el.type !== "file") return;
-    if (el.files && el.files.length > 0) {
-      lastSig = "";
-      triggerSuggest(true);
-    }
-  }, true);
-})();
-</script>
-<script id="caption-pos-toggle-script">
-(function(){
-  let pos = (window.captionPosition === "top") ? "top" : "bottom";
-  function syncBtn(btn){
-    if (!btn) return;
-    btn.dataset.pos = pos;
-    btn.textContent = pos === "top" ? "⬆️ Вгорі" : "⬇️ Знизу";
-    btn.title = pos === "top" ? "Підпис вгорі (натисни, щоб перенести вниз)" : "Підпис знизу (натисни, щоб перенести вгору)";
-  }
-  function redrawMeme(){
-    window.captionPosition = pos;
-    try { if (typeof captionPosition !== "undefined") captionPosition = pos; } catch(e){}
-    for (const fn of ["renderMeme", "drawMeme", "redraw", "renderCanvas", "updatePreview"]) {
-      try { if (typeof window[fn] === "function") { window[fn](); return; } } catch(e){}
-    }
-    const canvas = document.querySelector("canvas");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const capEl = document.querySelector("#captionInput, textarea[name*=caption i], input[name*=caption i], .caption-text");
-    const text = (window.currentCaption || window.lastCaption || (capEl && capEl.value) || "").trim();
-    if (!ctx || !text) return;
-    const pad = Math.max(18, Math.round(canvas.width * 0.04));
-    const fontSize = Math.max(20, Math.round(canvas.width * 0.055));
-    ctx.save();
-    ctx.font = "900 " + fontSize + "px Impact, Arial Black, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = pos === "top" ? "top" : "bottom";
-    ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.14));
-    ctx.strokeStyle = "rgba(0,0,0,0.85)";
-    ctx.fillStyle = "#fff";
-    const y = pos === "top" ? pad : (canvas.height - pad);
-    ctx.strokeText(text, canvas.width / 2, y);
-    ctx.fillText(text, canvas.width / 2, y);
-    ctx.restore();
-  }
-  function ensureBtn(){
-    if (document.getElementById("captionPosBtn")) return;
-    const anchor = document.getElementById("suggestBtn") || document.querySelector("[data-suggest], #genBtn, .btn-suggest") || Array.from(document.querySelectorAll("button")).find(b => /новий підпис|згенерувати/i.test(b.textContent || ""));
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "captionPosBtn";
-    btn.className = "btn";
-    syncBtn(btn);
-    btn.addEventListener("click", () => {
-      pos = (pos === "top") ? "bottom" : "top";
-      syncBtn(btn);
-      redrawMeme();
-    });
-    if (anchor && anchor.parentElement) {
-      anchor.parentElement.appendChild(btn);
-    } else {
-      document.body.appendChild(btn);
-    }
-  }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", ensureBtn);
-  } else {
-    ensureBtn();
-  }
-})();
-</script>
 </body>
 </html>
