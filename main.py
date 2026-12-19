@@ -63,6 +63,9 @@ def health():
 
 @app.get('/api/templates')
 def get_templates():
+    return {'templates': []}
+
+def get_templates():
     import json
     tpl_json = TEMPLATES_DIR / 'templates.json'
     items = []
