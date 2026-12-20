@@ -184,10 +184,10 @@ async def suggest_text(payload: dict):
                 resp = client.models.generate_content(model=model_name, contents=([img_part, prompt] if img_part is not None else prompt), config=cfg) if cfg else client.models.generate_content(model=model_name, contents=prompt)
                 txt = (getattr(resp, "text", "") or "").strip().strip(chr(34)).strip(chr(39))
                 if txt:
-                words = txt.split()
-                    if len(words) > 10:
-                        txt = " ".join(words[:10])
-                return txt
+                    words = txt.split()
+                        if len(words) > 10:
+                            txt = " ".join(words[:10])
+                    return txt
             except Exception as exc:
                 print("SUGGEST_MODEL_ERR:", model_name, exc)
         return ""
