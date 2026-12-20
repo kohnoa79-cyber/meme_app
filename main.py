@@ -146,7 +146,7 @@ async def suggest_text(payload: dict):
         style_hint = style_map.get(mode_key, "Жорсткий, смішний і зухвалий мемний підпис живою українською з доречним сленгом і матом.")
         prompt = (
             f"Напиши один короткий мемний підпис українською (до 10 слів). "
-            f"Стиль: {style_hint} Контекст: {template_name}. "
+            f"Зважай на міміку, очі й позу. Стиль: {style_hint} Контекст: {template_name}. "
             f"Не повторюй: {avoid}. Тільки сам текст без лапок."
         )
         cfg = None
