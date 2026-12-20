@@ -159,8 +159,9 @@ async def suggest_text(payload: dict):
             "dark": "Максимально жорсткий чорний гумор на межі фолу. Відштовхуйся від погляду, втоми або міміки на фото. Без моралі, доречний грубий мат і цинізм.\n"
         }
         style_hint = style_map.get(mode_key, "Жорсткий, смішний і зухвалий мемний підпис живою українською з доречним сленгом і матом.")
+        target_words = random.choice([2, 2, 3, 4, 5, 7, 8, 10])
         prompt = (
-            f"Напиши один короткий мемний підпис українською (до 10 слів). "
+            f"Напиши один мемний підпис українською: ціль {target_words} слів (діапазон 2-10 слів, без зайвої води). "
             f"Зважай на міміку, очі й позу. Стиль: {style_hint} Контекст: {template_name}. "
             f"Не повторюй: {avoid}. Тільки сам текст без лапок."
         )
@@ -183,7 +184,10 @@ async def suggest_text(payload: dict):
                 resp = client.models.generate_content(model=model_name, contents=([img_part, prompt] if img_part is not None else prompt), config=cfg) if cfg else client.models.generate_content(model=model_name, contents=prompt)
                 txt = (getattr(resp, "text", "") or "").strip().strip(chr(34)).strip(chr(39))
                 if txt:
-                    return txt
+                    words = txt.split()
+                                if len(words) > 10:
+                                    txt = " ".join(words[:10])
+                                return txt
             except Exception as exc:
                 print("SUGGEST_MODEL_ERR:", model_name, exc)
         return ""
