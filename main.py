@@ -107,6 +107,21 @@ async def suggest_text(payload: dict):
     import asyncio, os, random
     template_name = str(payload.get("template_name") or payload.get("template") or payload.get("mode") or "").strip() or "універсальний мем"
     recent = [str(x).strip() for x in (payload.get("recent") or []) if str(x).strip()]
+    img_part = None
+    raw_img = payload.get("image_base64") or payload.get("image")
+    if isinstance(raw_img, str) and raw_img.strip():
+        try:
+            import base64 as _b64, io
+            from PIL import Image as _Img
+            raw_s = raw_img.strip()
+            img_bytes = _decode_data_url(raw_s) if "_decode_data_url" in globals() else _b64.b64decode(raw_s.split(",", 1)[1] if "," in raw_s else raw_s)
+            im = _Img.open(io.BytesIO(img_bytes))
+            im.load()
+            if im.mode in ("RGBA", "P"): im = im.convert("RGB")
+            im.thumbnail((768, 768))
+            img_part = im
+        except Exception:
+            img_part = None
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
     fallbacks = [
         'Коли план був ідеальний, а потім почалася реальність.',
@@ -165,7 +180,7 @@ async def suggest_text(payload: dict):
             cfg = None
         for model_name in ("gemini-3.5-flash-lite", "gemini-flash-latest"):
             try:
-                resp = client.models.generate_content(model=model_name, contents=prompt, config=cfg) if cfg else client.models.generate_content(model=model_name, contents=prompt)
+                resp = client.models.generate_content(model=model_name, contents=([img_part, prompt] if img_part is not None else prompt), config=cfg) if cfg else client.models.generate_content(model=model_name, contents=prompt)
                 txt = (getattr(resp, "text", "") or "").strip().strip(chr(34)).strip(chr(39))
                 if txt:
                     return txt
