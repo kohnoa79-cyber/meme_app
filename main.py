@@ -185,8 +185,8 @@ async def suggest_text(payload: dict):
                 txt = (getattr(resp, "text", "") or "").strip().strip(chr(34)).strip(chr(39))
                 if txt:
                     words = txt.split()
-                        if len(words) > 10:
-                            txt = " ".join(words[:10])
+                    if len(words) > 10:
+                        txt = " ".join(words[:10])
                     return txt
             except Exception as exc:
                 print("SUGGEST_MODEL_ERR:", model_name, exc)
